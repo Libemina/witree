@@ -103,7 +103,7 @@ CLI（Node）  ──直接呼び出し──▶  tsheet-core            ◀─�
 ## リポジトリの構成
 
 ```
-spec/        仕様書（形式・View・エンジン API）
+spec/        仕様書（形式・View・エンジン API・CLI）
 meta/        JSON Schema（Draft 2020-12）
 engine/      エンジン API の型定義（契約）
 examples/    サンプルワークブック
@@ -134,6 +134,7 @@ pnpm test:browser       # tsheet-core のテストを Chromium・Firefox・WebKi
 | [spec/tsheet-spec-v0.1.md](spec/tsheet-spec-v0.1.md) | 形式本体：マニフェスト、settings、スキーマ、データ、システム項目、式言語、診断（S 系・D 系） |
 | [spec/tsheet-view-spec-v0.1.md](spec/tsheet-view-spec-v0.1.md) | View 定義、手動書式、crosstab、診断（V 系） |
 | [spec/tsheet-engine-api-v0.1.md](spec/tsheet-engine-api-v0.1.md) | エンジンの振る舞い、Op とトランザクション、reconcile、エラー（E 系） |
+| [spec/tsheet-cli-v0.1.md](spec/tsheet-cli-v0.1.md) | CLI：validate・fmt・pack・unpack・export・diff・merge（Git マージドライバー）、出力形式、終了コード |
 | [engine/engine-api.v0.1.ts](engine/engine-api.v0.1.ts) | エンジン API の型定義 |
 | [meta/](meta/) | `schema` / `record` / `view` / `marks` / `workbook` の JSON Schema |
 
