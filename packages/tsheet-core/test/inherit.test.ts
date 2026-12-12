@@ -330,6 +330,7 @@ describe("評価器の骨格", () => {
         return base.node(id);
       },
       param: (f) => base.param(f),
+      children: (parent) => base.children(parent),
     });
     const first = ev.effective("sys", "ntp");
     const before = calls;

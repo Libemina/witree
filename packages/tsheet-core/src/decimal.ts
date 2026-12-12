@@ -115,6 +115,33 @@ export function div(a: Decimal, b: Decimal, scale: number): Decimal | undefined 
   return make(divRound(a.units * pow10(b.scale + scale), b.units * pow10(a.scale)), scale);
 }
 
+/**
+ * a ÷ b を `scale` 桁で 0 方向に切り捨てる。`remainder` は切り捨てた部分の符号（真の値 − 結果。0 なら割り切れた）。
+ * 式の中の除算（X-05）が、予備桁を持たせて途中の値を丸めないために使う。b が 0 なら undefined。
+ */
+export function divTruncate(a: Decimal, b: Decimal, scale: number): { value: Decimal; remainder: -1 | 0 | 1 } | undefined {
+  assertScale(scale);
+  if (b.units === 0n) return undefined;
+  const n = a.units * pow10(b.scale + scale);
+  const d = b.units * pow10(a.scale);
+  const q = n / d;
+  const r = n % d;
+  if (r === 0n) return { value: make(q, scale), remainder: 0 };
+  // 0 方向への切り捨てなので、真の値は q より 0 から遠い側にある。
+  return { value: make(q, scale), remainder: (n < 0n) === (d < 0n) ? 1 : -1 };
+}
+
+/**
+ * 小数点以下 `digits` 桁に四捨五入する（half-up、負数は 0 から遠い方）。`digits` は負でもよい（−2 なら 100 の位）。
+ * 桁が足りていれば x をそのまま返す。結果の scale は max(digits, 0)。`ROUND`（§10.3）が使う。
+ */
+export function roundTo(x: Decimal, digits: number): Decimal {
+  if (!Number.isInteger(digits)) throw new RangeError(`桁数が整数でない: ${String(digits)}`);
+  if (digits >= x.scale) return x;
+  const q = divRound(x.units, pow10(x.scale - digits));
+  return digits >= 0 ? make(q, digits) : make(q * pow10(-digits), 0);
+}
+
 /** 総和（正確）。空なら 0（scale 0）。 */
 export function sum(values: readonly Decimal[]): Decimal {
   let total = make(0n, 0);
