@@ -16,6 +16,7 @@ export {
 export { createTestHost, encodeUtf8, isUuidV4, sha256, sha256Hex, UUID_V4_PATTERN, type TestHost, type TestHostOptions } from "./host/index.ts";
 export { loadSchema, parseSchema, validateSchema, hasSchemaError, SCHEMA_DIAGNOSTIC_CODES, type SchemaModel, type TypeDef, type FieldDef, type ChildRule, type Computed, type EnumDef, type EnumValue, type UniqueRule, type CheckRule, type ExprSource, type LoadSchemaResult } from "./schema/index.ts";
 export { compareOrder, orderBetween, sortSiblings } from "./order.ts";
+export { checkRegex, checkRegexFlags, compileRegex, isRegexSyntaxValid, type RegexMode, type RegexProblem, type RegexProblemReason } from "./regex.ts";
 export { checkExpression, EXPR_DIAGNOSTIC_CODE, FUNCTIONS, type ExprCheckReason, type ExprType, type FunctionSignature, type ParamKind } from "./expr/index.ts";
 export { EXPR_LIMITS, exprDepth, parseExpression, type BinaryOperator, type ExprNode, type ParseError, type ParseErrorReason, type ParseResult, type RefScope, type Span } from "./expr/index.ts";
 export { validateViews, VIEW_DIAGNOSTIC_CODES, type ValidateViewsInput, type ValidateViewsResult, type ViewSource, type ViewStatus, type ViewDef, type ViewColumn, type MarksDef } from "./view/index.ts";

@@ -258,6 +258,12 @@ describe("schema.json（S14）", () => {
     expect(validateSchemaJson(withPattern("^[A-Z]{2}-[0-9]+$"))).toEqual([]);
   });
 
+  test("ES2022 より後の構文・制約違反は構造検証では通し、意味検証（S15）に任せる（実行環境による差を出さない）", () => {
+    for (const p of ["(?i:abc)", "(?<x>a)|(?<x>b)", "(a+)+", "a".repeat(513)]) {
+      expect(validateSchemaJson(withPattern(p))).toEqual([]);
+    }
+  });
+
   test("ユニコードを含む pattern も正当", () => {
     expect(validateSchemaJson(withPattern("^[ぁ-ん]+$"))).toEqual([]);
   });
