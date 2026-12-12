@@ -1,3 +1,7 @@
-// 実効値の評価（本体仕様 §7・§8）。公開 API への組み込みは X-13 で行う。
+// 実効値の評価（本体仕様 §7・§8）と式の値・演算子・関数（§10）。公開 API への組み込みは X-13 で行う。
 export { createEvaluator, EMPTY, type Effective, type EffectiveSource, type Evaluator } from "./evaluator.ts";
 export { createInstance, type Instance, type InstanceNode } from "./instance.ts";
+export { createNodeTree, type NodeTree } from "./node-info.ts";
+export { fromFieldValue, roundDecimalValue, textOf, type RtValue } from "./value.ts";
+export { binary, compareValues, DECIMAL_GUARD_DIGITS, negate, type OperatorEnv } from "./operators.ts";
+export { callFunction, FUNCTION_IMPLS, LIMIT_EXCEEDED, type FunctionEnv, type FunctionImpl, type FunctionResult, type NodeContext } from "./functions.ts";
