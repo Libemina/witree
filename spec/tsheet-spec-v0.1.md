@@ -241,7 +241,7 @@ Office の「保存時にファイルのプロパティから個人情報を削�
 
 | `type` | 保存形式 | 追加属性 |
 |---|---|---|
-| `string` | JSON 文字列 | `format`, `pattern`, `minLength`, `maxLength`, `multiline` |
+| `string` | JSON 文字列 | `format`, `pattern`, `patternFlags`, `minLength`, `maxLength`, `multiline` |
 | `number` | JSON 数値（NaN・Infinity 不可） | `integer`, `min`, `max`, `unit` |
 | `decimal` | 10 進文字列（例 `"1234.50"`、`scale` 桁に正規化） | `scale`（必須）, `min`, `max`（いずれも 10 進文字列）, `unit` |
 | `boolean` | `true` / `false` | なし |
@@ -250,6 +250,8 @@ Office の「保存時にファイルのプロパティから個人情報を削�
 | `enum` | 列挙値の `value`。`multiple` の場合は配列（定義順に正規化） | `values` または `enumRef`（いずれか一方）, `multiple` |
 | `ref` | 参照先レコードの `id`。`multiple` の場合は配列（id 昇順に正規化） | `target`（必須）, `multiple`, `onDelete` |
 | `doc` | ワークブックルートからの相対パス（例 `"docs/<id>/notes.md"`） | なし |
+
+`pattern` は値が全体一致しなければならない正規表現、`patternFlags` はそのフラグ（`i`・`s`・`u` の組み合わせ。省略時はフラグなし）である。いずれも §10.2 の「正規表現の制約」に従い、違反は S15 とする。
 
 `unit` は表示と式の型推論の補助であり、単位換算は行わない。金額など誤差が許されない値には `decimal` を使う。
 
@@ -446,7 +448,7 @@ string   = '"' { char | '""' } '"' ;          (* "" で " を表す *)
 
 | 項目 | 規定 |
 |---|---|
-| 正規表現 | フィールドの `pattern` と `REGEXMATCH` は ECMAScript（ES2022）の正規表現構文に従う。使用できるフラグは `i`・`s`・`u` のみ（`v`・`g`・`y`・`m`・`d` は不可）。`pattern` は **全体一致**（暗黙に `^(?:…)$`）、`REGEXMATCH` は **部分一致** とする。 |
+| 正規表現 | フィールドの `pattern` と `REGEXMATCH` は ECMAScript（ES2022）の正規表現構文に従う。使用できるフラグは `i`・`s`・`u` のみ（`v`・`g`・`y`・`m`・`d` は不可）で、フィールドでは `patternFlags`、`REGEXMATCH` では第 3 引数 `flags` に書く（同じ文字の重複は不可）。`pattern` は **全体一致**（暗黙に `^(?:…)$`）、`REGEXMATCH` は **部分一致** とする。パターンには下記の「正規表現の制約」を課す。 |
 | 文字列比較 | 比較演算子・`min`/`max`・`unique`・正規化（§11.1）における文字列の順序は **Unicode コードポイント順** とする。`Intl.Collator` などロケール依存の照合を使ってはならない。ロケールに応じた並び（五十音順など）は View 側の表示時ソートで行い、エンジンの決定的な順序とは分ける。 |
 | 大文字小文字 | `=` 比較は大文字小文字を区別する。`UPPER`/`LOWER` は Unicode の単純ケース変換（ロケール非依存）とする。 |
 | 日付 | 先発グレゴリオ暦。`date` は文字列のまま扱い、実行環境の `Date` やタイムゾーンに依存しない自前の実装で演算する。`DAYS(end, start)` は `end − start` の日数（負数可）。`date` と `datetime` の混在演算・比較は S07 とする。`datetime` の比較は UTC に換算して行う。 |
@@ -454,13 +456,22 @@ string   = '"' { char | '""' } '"' ;          (* "" で " を表す *)
 | decimal | 整数演算（BigInt 相当）による固定小数点で実装する。加減乗は正確に、除算はフィールドの `scale` に **四捨五入（half-up）** で丸める。`avg`・`wavg` も同様。負数は 0 から遠い方に丸める（`-2.5` → `-3`。Excel の `ROUND` と同じ）。丸めは結果を求めるときに 1 回だけ行い、途中の値は丸めない。 |
 | number | IEEE 754 倍精度。表示・保存は JSON の最短表現（§11.1）。 |
 
+**正規表現の制約。** 破滅的なバックトラックと実行環境による差を避けるため、`pattern` と `REGEXMATCH` のパターンに次の制約を課す。違反は、スキーマでは S15、式では S07 とする（式ではパターンとフラグが文字列リテラルのとき。それ以外は評価時に検査し、結果を空として E20。エンジン API 仕様 §9）。
+
+- パターンの長さは 512 以下とする（UTF-16 コード単位。`^(?:…)$` で包む前の長さ）。
+- **ネストした量指定子** は使えない。上限が 2 以上の量指定子（`*`・`+`・`{n,}`、m ≥ 2 の `{n,m}`、n ≥ 2 の `{n}`）の対象の中に、下限と上限が異なる量指定子（`?`・`*`・`+`・`{n,}`、n < m の `{n,m}`）を含むものを指す。たとえば `(a+)+`・`(.*a){20}`・`(a?){3}`・`((ab)*c)+` は使えず、`(\d{3}-)+`・`(ab)+`・`(a+)?`・`a+b*` は使える。`(\d{1,3}\.){3}` も使えないので、IP アドレスには `format` を使う。
+- ES2022 より後に追加された構文（修飾子 `(?i:…)`・`(?-i:…)`、同じ名前の名前付きグループの重複）は使えない。
+- `u` フラグなしでは、ECMAScript 仕様の Annex B の構文（`{` や `]` をそのまま文字として書けるなど）に従う。
+- `u` フラグ付きの Unicode プロパティ（`\p{…}`・`\P{…}`）は使える。ただし、実行環境が対応する Unicode のバージョンによって、新しく追加された文字が一致するかどうかが異なりうる。
+- 選択肢が重なるパターン（`(a|aa)+` など）は制約の対象外とし、パターン長の上限で規模を抑える。
+
 ### 10.3 関数（MVP）
 
 | 分類 | 関数 |
 |---|---|
 | 論理 | `IF(cond, then, else)`, `AND(…)`, `OR(…)`, `NOT(x)`, `ISBLANK(x)`, `COALESCE(a, b, …)` |
 | 数値 | `ROUND(x, n)`, `ABS(x)`, `MIN(…)`, `MAX(…)`, `MOD(a, b)` |
-| 文字列 | `LEN(s)`, `LEFT(s, n)`, `RIGHT(s, n)`, `UPPER(s)`, `LOWER(s)`, `TRIM(s)`, `REGEXMATCH(s, pattern)` |
+| 文字列 | `LEN(s)`, `LEFT(s, n)`, `RIGHT(s, n)`, `UPPER(s)`, `LOWER(s)`, `TRIM(s)`, `REGEXMATCH(s, pattern[, flags])` |
 | 日付 | `TODAY()`, `NOW()`, `DATE(y, m, d)`, `DAYS(end, start)`, `FORMAT(x, pattern)`, `FISCAL_YEAR(d)`, `FISCAL_QUARTER(d)` |
 | ネットワーク | `CIDR_CONTAINS(cidr, ip)`, `IS_IPV4(s)`, `IS_IPV6(s)` |
 | ノード | `ID()`, `DEPTH()`（ルート直下が 1）, `OUTLINE()`（`"1.2.3"` 形式の階層番号。同じ親の下の兄弟を型を問わず `order` 順に数える）, `CREATED()` / `UPDATED()`（datetime。未記録なら空）, `CREATED_BY()` / `UPDATED_BY()`（string。未記録なら空） |
@@ -527,7 +538,7 @@ datetime と数値の加減算は MVP では提供しない。date と datetime 
 | `LEN(s)` | string | number |
 | `LEFT(s, n)` / `RIGHT(s, n)` | string, 数値 | string |
 | `UPPER(s)` / `LOWER(s)` / `TRIM(s)` | string | string |
-| `REGEXMATCH(s, pattern)` | string, string | boolean |
+| `REGEXMATCH(s, pattern[, flags])` | string, string, string（`flags` は省略可） | boolean |
 | `TODAY()` / `NOW()` | なし | date / datetime |
 | `DATE(y, m, d)` | 数値, 数値, 数値 | date |
 | `DAYS(end, start)` | date, date | number |
@@ -625,6 +636,7 @@ datetime と数値の加減算は MVP では提供しない。date と datetime 
 | S12 | warning | 自己再帰しない型に `maxDepth` がある |
 | S13 | error | `root.fields` に `inherit` がある、`types` に `Root` が定義されている、または `params` のキーが `root.fields` にない |
 | S14 | error | `schema.json` の JSON 構文エラー、またはメタスキーマ（`meta/schema.v0.1.json`）への違反。S 系の error なので、データは読み取り専用で開く |
+| S15 | error | string フィールドの `pattern` / `patternFlags` が正規表現の制約（§10.2）に違反している（構文エラー、使えないフラグ・重複したフラグ、長さの超過、ネストした量指定子、ES2022 より後の構文） |
 
 ### 12.2 データの検証（D 系）
 
