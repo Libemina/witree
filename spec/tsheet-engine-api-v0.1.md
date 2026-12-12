@@ -31,7 +31,7 @@ CLI（Node）  ──直接呼び出し──▶  tsheet-core          ◀──
 | `clock.now()` | 現在時刻。RFC 3339、UTC、秒精度、末尾は `Z` 固定（例：`2026-01-31T12:34:56Z`）。`NOW()`（本体仕様 §10.3）と、システム項目 `created` / `updated`（本体仕様 §11.2）に使う |
 | `actor?` | 利用者の識別子（任意）。`createdBy` / `updatedBy` に書く。未設定なら書かない。`settings.privacy.recordActors` が `false` のときも書かない（本体仕様 §2.5、§11.2）。認証・検証はしない |
 | `ids.newId()` | UUIDv4。エンジンは自動生成する Op（削除に伴う参照解除など）で使う |
-| `hash(bytes)` | 同期のハッシュ関数。`contentHash()` と外部変更検出に使う。アルゴリズムは Host が選ぶが、同じワークブックを扱う Host 間で揃える（推奨 SHA-256） |
+| `hash(bytes)` | 同期のハッシュ関数。`contentHash()` と外部変更検出に使う。MVP では SHA-256（FIPS 180-4）に固定し、ダイジェスト（32 バイト）を小文字 16 進 64 文字（接頭辞なし。例：空のバイト列なら `e3b0c442…7852b855`）で返す。CLI・Web・デスクトップ・テスト用のすべての Host で同じにする（実装間で `contentHash()` の値を一致させるため） |
 | `log?` | 診断のログ出力先 |
 
 エンジン内で `Date`・`Math.random`・`Intl`・`setTimeout` を使ってはならない。これは `tsconfig` の `lib` 設定と lint で強制する。
@@ -42,7 +42,16 @@ CLI（Node）  ──直接呼び出し──▶  tsheet-core          ◀──
 |---|---|
 | `load(parts, opts?)` | パートを解析し、スキーマの意味検証（S 系）、データの構造検証（D01〜D09、D19、D22、D24）、実効値の計算、値の検証（D10〜D18、D20、D23）、View の検証（V 系）を行う。`readOnly` の条件は本体仕様 §12 に従う（S 系 error、schemaVersion 不一致、コンフリクトマーカー、単一ファイルの途切れ）。単一ファイルから開くときは、Host が `unpack` の `parts` と `diagnostics` をそれぞれ `parts` と `opts.unpackDiagnostics` に渡す。`unpackDiagnostics` に D21 が 1 件でもあれば、単一ファイルの途切れ（構造不正）として読み取り専用で開き（`readOnlyReason: "truncated"`）、その診断を `LoadResult.diagnostics` に含める |
 | `serialize()` | 正規化済みの `PartMap` を返す（本体仕様 §11.1、View仕様 §10）。doc の本文、`params` を含む `workbook.json` も含む |
-| `contentHash()` | `serialize()` 結果全体のハッシュ。Host は保存時にこれを記録し、外部変更の検出に使う |
+| `contentHash()` | `serialize()` 結果全体のハッシュ（正規形は下記）。Host は保存時にこれを記録し、外部変更の検出に使う |
+
+`contentHash()` は `Host.hash(UTF-8(pack(serialize())))` である。すなわち、`serialize()` の `PartMap` を `pack`（§11、本体仕様 §2.2）で単一ファイル形式の文字列にし、UTF-8（BOM なし）でバイト列に符号化して `Host.hash` に渡した結果を返す。パートの順序・区切り行・`%%` で始まる行のエスケープ・末尾の改行はすべて本体仕様 §2.2 の規則に従い、これとは別の連結形式は定めない。エンジンが文字列をバイト列にしてハッシュするときは、常に UTF-8（BOM なし）で符号化する。
+
+この定義により、外部変更の検出では次のように比較できる。
+
+- 単一ファイル形式：保存した `.tsheet` ファイルの内容は `pack(serialize())` そのものなので、ディスク上のファイルのバイト列を `Host.hash` に渡した値が、記録した `contentHash()` とそのまま一致する。
+- フォルダ形式：Host はディスクから読んだパートを `PartMap` にして `pack` し、UTF-8 で符号化してから `Host.hash` に渡し、記録した値と比べる。
+
+値が一致すれば変更はない。一致しなければ外部変更とみなして `reconcile`（§10）に進む。正規化だけが異なる書き換え（CRLF や BOM の付加、スキーマ JSON の整形など）でも値は変わるが、その場合は `reconcile` が内容の差分なしと判定するため、利用者への影響はない。
 
 `load` は何度でも呼べる。呼ぶたびに状態を置き換える（reconcile の結果を採用する場合など）。
 
@@ -253,7 +262,7 @@ View 定義は JSON のキー単位（`columns` は `field` をキー、`rules` 
 
 - エンジンのパッケージは semver で管理し、`version()` で `{ engine, spec }` を返す（他のメソッドと同じく `Promise`）。API の破壊的変更はメジャーバージョンで示す。仕様の `specVersion` とは独立に進める。
 - 型定義から JSON Schema（Op・Transaction・Message 用）を生成し、CLI の入力検証と MCP サーバーのスキーマに使う。
-- CI では、Node.js とブラウザ（Vitest ブラウザモード）の両方で同じ `PartMap` を `load` → `serialize` し、`contentHash()` が一致することを確認する（ゴールデンテスト）。トランザクションの適用と `inverse` の適用で元に戻ることも同様に検証する。
+- CI では、Node.js とブラウザ（Vitest ブラウザモード）の両方で同じ `PartMap` を `load` → `serialize` し、`contentHash()`（§4 の正規形による SHA-256 の小文字 16 進）が両環境で一致し、かつ期待値と一致することを確認する（ゴールデンテスト）。トランザクションの適用と `inverse` の適用で元に戻ることも同様に検証する。
 
 ## 15. MVP の対象外
 

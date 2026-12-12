@@ -412,7 +412,7 @@ Roadmap ビューは Start date と Target date で表示し、Milestone でグ�
 - 未正規化行の検出（D20）
 - `privacy.recordActors: false` のときの `createdBy` / `updatedBy` の除去（D23）
 - View・marks の保存規則（2 スペース、既定値の省略、marks のキー順）と、存在しないレコードを参照する marks の削除（V11）
-- `contentHash()`
+- `contentHash()`（正規形 `Host.hash(UTF-8(pack(serialize())))` はエンジン API 仕様 §4）
 
 **完了条件**
 - サンプルの load → serialize が入力と同一バイト列になる
