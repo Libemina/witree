@@ -8,6 +8,7 @@
 //  - datetime の `min` / `max` は UTC 換算が要る（オフセット付き同士の比較）ので検査しない。
 //  - enum の `deprecated: true` の値は「既存データ上の値としては有効」（§6.4）なので不適合にしない。
 //  - ref は UUIDv4（小文字）の形式だけを見て、参照先の存在は確認しない。
+import { compareDecimal, parseDecimal } from "../decimal.ts";
 import { ucs2length } from "../meta-runtime.ts";
 import type { EnumValue, FieldDef } from "./model.ts";
 
@@ -29,7 +30,6 @@ export type DefaultViolation =
   | "refFormat"
   | "docPath";
 
-const DECIMAL = /^-?(0|[1-9][0-9]*)(\.[0-9]+)?$/;
 const DATE = /^([0-9]{4})-([0-9]{2})-([0-9]{2})$/;
 const DATETIME = /^([0-9]{4})-([0-9]{2})-([0-9]{2})T([0-9]{2}):([0-9]{2}):([0-9]{2})(\.[0-9]+)?(Z|[+-]([0-9]{2}):([0-9]{2}))$/;
 const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
@@ -76,19 +76,6 @@ export function isValidDateTime(text: string): boolean {
   return true;
 }
 
-/**
- * 10 進文字列の比較（小数桁を揃えて BigInt で比べる）。形式は呼び出し側で確認済みであること。
- * 小さな補助であり、decimal の演算（X-03）が入ればそれに置き換えてよい。
- */
-export function compareDecimal(a: string, b: string): number {
-  const [ia, fa = ""] = a.split(".") as [string, string?];
-  const [ib, fb = ""] = b.split(".") as [string, string?];
-  const width = Math.max(fa.length, fb.length);
-  const x = BigInt(ia + fa.padEnd(width, "0"));
-  const y = BigInt(ib + fb.padEnd(width, "0"));
-  return x < y ? -1 : x > y ? 1 : 0;
-}
-
 function checkString(field: Extract<FieldDef, { type: "string" }>, value: string): DefaultViolation | undefined {
   // 空文字は保存時に null へ正規化される（§7）ので制約は見ない。
   if (value === "") return undefined;
@@ -117,11 +104,14 @@ function checkNumber(field: Extract<FieldDef, { type: "number" }>, value: number
 }
 
 function checkDecimal(field: Extract<FieldDef, { type: "decimal" }>, value: string): DefaultViolation | undefined {
-  if (!DECIMAL.test(value)) return "decimalFormat";
-  const fraction = value.split(".")[1] ?? "";
-  if (fraction.length > field.scale) return "scale";
-  if (field.min !== undefined && compareDecimal(value, field.min) < 0) return "min";
-  if (field.max !== undefined && compareDecimal(value, field.max) > 0) return "max";
+  const decimal = parseDecimal(value);
+  if (decimal === undefined) return "decimalFormat";
+  if (decimal.scale > field.scale) return "scale";
+  // min / max の形式はメタスキーマ（decimalString）で確認済み。万一読めない場合は検査しない。
+  const min = field.min === undefined ? undefined : parseDecimal(field.min);
+  const max = field.max === undefined ? undefined : parseDecimal(field.max);
+  if (min !== undefined && compareDecimal(decimal, min) < 0) return "min";
+  if (max !== undefined && compareDecimal(decimal, max) > 0) return "max";
   return undefined;
 }
 
