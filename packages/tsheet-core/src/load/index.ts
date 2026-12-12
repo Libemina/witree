@@ -9,13 +9,15 @@
 //  6. マニフェストの `data` が指すパートを読む（D01・D02。欠落は 0 件のデータ）。
 //  7. 木構造の検証（D03〜D09）。
 //  7a. 保存値の検査（D10。params → レコードの順）。スキーマを読めた場合だけ。
+//  7b. doc の値のパスの検査（D18。params → レコードの順）。スキーマを読めた場合だけ。
 //  8. 読み取り専用の判定。理由は truncated → conflictMarkers → schemaError → versionMismatch の順で最初のもの。
 //
-// 実効値の計算・保存値以外の値の検証（D11 以降）・View の検証（V 系）はここでは行わない（Engine.load がこの結果に重ねる）。
+// 実効値の計算・保存値以外の値の検証（D11〜D17・D20・D23）・View の検証（V 系）はここでは行わない（Engine.load がこの結果に重ねる）。
 import type { Diagnostic, FieldId, LoadResult, PartMap, PartPath, Result } from "../api.ts";
 import { compareCodePoints } from "../compare.ts";
 import { hasSchemaError, loadSchema, type SchemaModel } from "../schema/index.ts";
 import { stripBom, validateWorkbookJson, type StructureErrorReason } from "../structure.ts";
+import { validateDocPaths } from "../value/doc.ts";
 import { validateStoredValues } from "../value/validate.ts";
 import { conflictMarkerDiagnostics, conflictMarkerLines } from "./conflict.ts";
 import { readData, type DataRecord, type InvalidLine } from "./data.ts";
@@ -165,6 +167,12 @@ export function loadWorkbook(parts: PartMap, opts: LoadWorkbookOptions = {}): Re
   const valueDiagnostics =
     schema === undefined ? [] : validateStoredValues(schema, { params: manifest.params, paramsPart: MANIFEST_PART, records: data.nodes, dataPart: manifest.data });
 
+  // doc の値のパス（D18）。スキーマを読めた場合だけ行う。
+  const docDiagnostics =
+    schema === undefined
+      ? []
+      : validateDocPaths(schema, { params: manifest.params, paramsPart: MANIFEST_PART, records: data.nodes, dataPart: manifest.data, docsDir: manifest.docsDir, parts });
+
   const readOnlyReason: LoadResult["readOnlyReason"] = hasTruncation
     ? "truncated"
     : markers.length > 0
@@ -176,7 +184,7 @@ export function loadWorkbook(parts: PartMap, opts: LoadWorkbookOptions = {}): Re
           : undefined;
 
   const value: LoadedWorkbook = {
-    diagnostics: [...truncated, ...markers, ...schemaDiagnostics, ...versionDiagnostics, ...data.diagnostics, ...treeDiagnostics, ...valueDiagnostics],
+    diagnostics: [...truncated, ...markers, ...schemaDiagnostics, ...versionDiagnostics, ...data.diagnostics, ...treeDiagnostics, ...valueDiagnostics, ...docDiagnostics],
     readOnly: readOnlyReason !== undefined,
     manifest,
     records: data.records,

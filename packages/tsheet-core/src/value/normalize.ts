@@ -15,7 +15,7 @@
 //  - enum：multiple は定義順に並べる。未定義の値・重複・単一と配列の取り違えは D10（並べ替えない）。
 //    `enumRef` が未解決（S09 で報告済み）なら値の所属は調べず、並べ替えもしない。
 //  - ref：UUIDv4（小文字）の形式。multiple は id 昇順に並べる。重複・形式違反は D10。参照先の存在（D14）は見ない。
-//  - doc：文字列であることだけを見る。パスの検査（D18）は L-08。
+//  - doc：文字列であることだけを見る。パスの検査（D18）は value/doc.ts。
 //  - multiple の空配列 `[]` はそのまま保持する（仕様に変換の規定がない）。
 import type { FieldId, Value } from "../api.ts";
 import { compareCodePoints } from "../compare.ts";

@@ -34,6 +34,7 @@
 //     単独の CR は改行として扱わず、そのまま残す。
 import type { Diagnostic, PartMap, PartPath, UnpackResult } from "./api.ts";
 import { compareCodePoints } from "./compare.ts";
+import { containsDotDot, isWellFormedRelativePath } from "./part-path.ts";
 import { FORMAT_VERSION } from "./version.ts";
 
 const BOM = "﻿";
@@ -67,19 +68,10 @@ function comparePartPaths(a: PartPath, b: PartPath): number {
   return d !== 0 ? d : compareCodePoints(a, b);
 }
 
-function hasControlChar(s: string): boolean {
-  for (let i = 0; i < s.length; i++) {
-    const c = s.charCodeAt(i);
-    if (c < 0x20 || c === 0x7f) return true;
-  }
-  return false;
-}
-
 /** パートパスとして受理できるか（§2.2 規則 3・4、冒頭の注 2）。 */
 function isValidPartPath(path: string): boolean {
   if (partRank(path) < 0) return false; // 絶対パス（先頭の `/`）やドライブ名もここで落ちる
-  if (path.includes("..") || path.includes("\\") || hasControlChar(path)) return false;
-  return path.split("/").every((seg) => seg !== "" && seg !== ".");
+  return !containsDotDot(path) && isWellFormedRelativePath(path);
 }
 
 /** 先頭の BOM を除去し、CRLF を LF にする（§2.2 規則 1）。 */

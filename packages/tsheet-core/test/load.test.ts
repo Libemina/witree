@@ -598,3 +598,135 @@ describe("D10（保存値の型・制約）", () => {
     expect(w.nodes[0]?.values["name"]).toBe("a\ud83d");
   });
 });
+
+describe("D18（doc のパス）", () => {
+  // ルートと Site に doc フィールドを足したスキーマ。
+  const schemaWithDoc = (): unknown => ({
+    ...SCHEMA,
+    root: { ...SCHEMA.root, fields: { fy: { type: "number" }, memo: { type: "doc" } } },
+    types: {
+      ...SCHEMA.types,
+      Site: { ...SCHEMA.types.Site, fields: { name: { type: "string" }, notes: { type: "doc" }, spec: { type: "doc" } } },
+    },
+  });
+  const site = (values: Record<string, unknown>): Rec[] => [rec(1, "Site", null, "a0", { values }), ...VALID.slice(1)];
+  const notesPath = `docs/${id(1)}/notes.md`;
+  const docs = (...paths: string[]): PartMap => Object.fromEntries(paths.map((p) => [p, "# 本文\n"]));
+  const reasons = (w: LoadedWorkbook): unknown[] => ofCode(w, "D18").map((d) => d.detail?.["reason"]);
+
+  test("docsDir の下にあり本文が存在するパスは D18 にならない", () => {
+    const w = loaded(workbook({ schema: schemaWithDoc(), records: site({ notes: notesPath }), extra: docs(notesPath) }));
+    expect(w.diagnostics).toEqual([]);
+    expect(w.nodes[0]?.values["notes"]).toBe(notesPath);
+  });
+
+  test("既定の場所（docsDir/<recordId>/<fieldId>.md）と違っても docsDir の下なら受理する", () => {
+    const records = site({ notes: "docs/shared/a.txt", spec: `docs/${id(2)}/notes.md` });
+    const w = loaded(workbook({ schema: schemaWithDoc(), records, extra: docs("docs/shared/a.txt", `docs/${id(2)}/notes.md`) }));
+    expect(w.diagnostics).toEqual([]);
+  });
+
+  test("null・未設定・スキーマにないフィールド・doc 以外の型のフィールドは対象外", () => {
+    expect(loaded(workbook({ schema: schemaWithDoc(), records: site({ notes: null }) })).diagnostics).toEqual([]);
+    expect(loaded(workbook({ schema: schemaWithDoc(), records: site({}) })).diagnostics).toEqual([]);
+    expect(reasons(loaded(workbook({ schema: schemaWithDoc(), records: site({ other: "../x.md" }) })))).toEqual([]);
+    expect(reasons(loaded(workbook({ schema: schemaWithDoc(), records: site({ name: "../x.md" }) })))).toEqual([]);
+  });
+
+  test("文字列でない値は D10 だけで、D18 にしない", () => {
+    const w = loaded(workbook({ schema: schemaWithDoc(), records: site({ notes: 1 }) }));
+    expect(codesOf(w.diagnostics)).toEqual(["D10"]);
+  });
+
+  test.each([
+    ["docs/../secret.md", "dotDot"],
+    ["../outside.md", "dotDot"],
+    ["docs/a..b.md", "dotDot"],
+    ["", "invalidPath"],
+    ["/docs/a.md", "invalidPath"],
+    ["docs\\a.md", "invalidPath"],
+    ["docs//a.md", "invalidPath"],
+    ["docs/./a.md", "invalidPath"],
+    ["docs/", "invalidPath"],
+    ["docs/a\u0000.md", "invalidPath"],
+    ["notes/a.md", "outsideDocsDir"],
+    ["docs", "outsideDocsDir"],
+    ["docsx/a.md", "outsideDocsDir"],
+    ["views/a.md", "outsideDocsDir"],
+    ["docs/missing.md", "missing"],
+  ])("%j は D18（%s）", (path, reason) => {
+    // 本文のパートを置いても、パスが不正なら D18（存在しないものを除く）。
+    const extra = reason === "missing" ? {} : { [path]: "x\n" };
+    const w = loaded(workbook({ schema: schemaWithDoc(), records: site({ notes: path }), extra }));
+    expect(codesOf(w.diagnostics)).toEqual(["D18"]);
+    expect(w.diagnostics[0]).toMatchObject({
+      severity: "error",
+      at: { node: id(1), field: "notes", part: "data.jsonl", line: 1 },
+      detail: { reason, path, docsDir: "docs" },
+    });
+    expect(w.nodes[0]?.values["notes"]).toBe(path);
+    expect(w.readOnly).toBe(false);
+  });
+
+  test("params の doc も検査する（workbook.json の位置、node なし）", () => {
+    const w = loaded(workbook({ schema: schemaWithDoc(), manifest: { ...MANIFEST, params: { fy: 2026, memo: "docs/root/memo.md" } } }));
+    const d18 = ofCode(w, "D18");
+    expect(d18).toHaveLength(1);
+    expect(d18[0]).toMatchObject({ at: { field: "memo", part: "workbook.json" }, detail: { reason: "missing" } });
+    expect(d18[0]?.at && Object.hasOwn(d18[0].at, "node")).toBe(false);
+    const ok = loaded(workbook({ schema: schemaWithDoc(), manifest: { ...MANIFEST, params: { fy: 2026, memo: "docs/root/memo.md" } }, extra: docs("docs/root/memo.md") }));
+    expect(ok.diagnostics).toEqual([]);
+  });
+
+  test("params → レコード（入力の順）→ キーの順で、D10 の後に並ぶ", () => {
+    const records = [...site({ spec: "x.md", notes: "y.md", name: 1 }), rec(9, "Nope", null, "b0", { values: { notes: "z.md" } })];
+    const w = loaded(workbook({ schema: schemaWithDoc(), records, manifest: { ...MANIFEST, params: { fy: 2026, memo: "m.md" } } }));
+    expect(codesOf(w.diagnostics)).toEqual(["D03", "D10", "D18", "D18", "D18"]);
+    expect(ofCode(w, "D18").map((d) => d.at?.field)).toEqual(["memo", "spec", "notes"]);
+  });
+
+  test("docsDir の末尾の / は取り除いて比べる。docsDir が別の名前ならそれに従う", () => {
+    const records = site({ notes: notesPath });
+    expect(loaded(workbook({ schema: schemaWithDoc(), records, manifest: { ...MANIFEST, docsDir: "docs/" }, extra: docs(notesPath) })).diagnostics).toEqual([]);
+    const other = loaded(workbook({ schema: schemaWithDoc(), records, manifest: { ...MANIFEST, docsDir: "notes" }, extra: docs(notesPath) }));
+    expect(reasons(other)).toEqual(["outsideDocsDir"]);
+    const nested = loaded(workbook({ schema: schemaWithDoc(), records: site({ notes: "a/b/x.md" }), manifest: { ...MANIFEST, docsDir: "a/b" }, extra: docs("a/b/x.md") }));
+    expect(nested.diagnostics).toEqual([]);
+  });
+
+  test("docsDir 自体が不正なら、どの値も D18 になる", () => {
+    const cases: [string, string][] = [
+      ["", "invalidPath"],
+      ["../docs", "dotDot"],
+      ["/docs", "invalidPath"],
+    ];
+    for (const [docsDir, reason] of cases) {
+      const path = docsDir === "" ? "/a.md" : `${docsDir}/a.md`;
+      const w = loaded(workbook({ schema: schemaWithDoc(), records: site({ notes: path }), manifest: { ...MANIFEST, docsDir }, extra: docs(path) }));
+      expect(reasons(w)).toEqual([reason]);
+    }
+  });
+
+  test("id が重複したレコードは最初のものだけを検査する", () => {
+    const records = [...site({ notes: notesPath }), rec(1, "Site", null, "a1", { values: { notes: "../x.md" } })];
+    const w = loaded(workbook({ schema: schemaWithDoc(), records, extra: docs(notesPath) }));
+    expect(codesOf(w.diagnostics)).toEqual(["D02"]);
+  });
+
+  test("スキーマを読めないときは検査しない", () => {
+    const w = loaded(workbook({ schema: { specVersion: "0.1" }, records: site({ notes: "../x.md" }) }));
+    expect(ofCode(w, "D18")).toEqual([]);
+  });
+
+  test("どの値からも参照されない本文のパートは診断しない", () => {
+    const w = loaded(workbook({ schema: schemaWithDoc(), extra: docs("docs/orphan/notes.md") }));
+    expect(w.diagnostics).toEqual([]);
+  });
+
+  test("単一ファイルから開いても同じ判定になる", () => {
+    const parts = workbook({ schema: schemaWithDoc(), records: site({ notes: notesPath, spec: "docs/none.md" }), extra: docs(notesPath) });
+    const { parts: unpacked, diagnostics } = unpack(pack(parts));
+    expect(diagnostics).toEqual([]);
+    expect(reasons(loaded(unpacked))).toEqual(["missing"]);
+  });
+});
