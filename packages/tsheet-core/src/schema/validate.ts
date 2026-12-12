@@ -4,14 +4,15 @@
 //  (1) スキーマ全体：S13 rootTypeDeclared → `enums` 宣言順の S09 duplicateEnumValue → S13 unknownParam（キーはコードポイント順）
 //  (2) コンテナごと（Root → types 宣言順）：型レベル S02 → S12 → `children` 宣言順の S01、
 //      次にフィールド宣言順に S13 reservedFieldId → S01（target → sourceType → fromType）→ S09（undefinedEnumRef →
-//      duplicateEnumValue）→ S03 → S04 → S05 → S06 → S15 → S09 defaultInvalid → S11 → S13 inheritOnRoot、
+//      duplicateEnumValue）→ S03 → S04 → S05 → S06 → S15 → S09（boundInvalid（min → max）→ boundOrder → defaultInvalid）→ S11 → S13 inheritOnRoot、
 //      次に `unique` 配列順に S01 ancestorType → S10（`fields` 配列順）
 //  (3') 次に式（model.expressions の順：コンテナの宣言順に formula / rollup の where → checks）の S07（expr/check.ts）
 //  (3'') 最後に依存の循環 S08（schema/deps.ts。成分ごとに 1 件、成分の最初のフィールドの宣言順）
 //  (3) 連鎖抑止：S01 を出した参照は S03〜S06 の対象外、S04 を出したフィールドは S05 の対象外、
 //      enumRef が未定義のフィールドは default の列挙検査をスキップする（values.ts）、
 //      sourceType が未定義の rollup の where は S07 の対象外（文脈の型が決まらない）、
-//      S15 を出した pattern は default の pattern 検査をスキップする（values.ts）
+//      S15 を出した pattern は default の pattern 検査をスキップする（values.ts）、
+//      boundInvalid の境界とは default を比べず、boundOrder のフィールドでは default の範囲を検査しない（values.ts）
 //
 // 仕様に明記がなく、保守的に解釈した点（PR の「仕様の確認事項」にも記載）：
 //  - 予約名 "Root" は `inherit.fromType` でだけルートを指す。`children` のキー・`ref.target`・`sourceType`・
@@ -38,7 +39,7 @@ import {
 } from "./model.ts";
 import { checkExpressionIn, problemToDiagnostic } from "../expr/check.ts";
 import { buildDependencyGraph, findDependencyCycles } from "./deps.ts";
-import { checkDefaultValue } from "./values.ts";
+import { checkBounds, checkDefaultValue } from "./values.ts";
 
 export interface ValidateSchemaOptions {
   /** 診断の `at.part`。既定は "schema.json"。 */
@@ -336,6 +337,21 @@ function validateField(model: SchemaModel, containers: readonly TypeDef[], field
         pattern: field.pattern,
         flags,
         ...(p.position === undefined ? {} : { position: p.position, end: p.end }),
+      });
+    }
+  }
+
+  // S09: min / max（boundInvalid → boundOrder）
+  for (const problem of checkBounds(field)) {
+    if (problem.reason === "boundInvalid") {
+      c.add(CODES.enumOrDefault, "error", `${problem.bound} の値 "${problem.value}" が ${field.type} の保存形式ではありません`, at, "boundInvalid", {
+        bound: problem.bound,
+        value: problem.value,
+      });
+    } else {
+      c.add(CODES.enumOrDefault, "error", `min（${String(problem.min)}）が max（${String(problem.max)}）より大きくなっています`, at, "boundOrder", {
+        min: problem.min,
+        max: problem.max,
       });
     }
   }
