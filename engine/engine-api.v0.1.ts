@@ -202,6 +202,7 @@ export type Resolution = { conflict: Conflict; choose: "local" | "disk" } | { co
 // ---------------------------------------------------------------------------
 // Engine
 // ---------------------------------------------------------------------------
+/** `load` の結果（§4）。`readOnlyReason` は、複数に当たるとき truncated → conflictMarkers → schemaError → versionMismatch の順で最初のもの */
 export interface LoadResult { diagnostics: Diagnostic[]; readOnly: boolean; readOnlyReason?: "schemaError" | "versionMismatch" | "conflictMarkers" | "truncated" }
 
 /** `unpack` の結果。構造不正（D21）があっても失敗にはせず、解析できた範囲の `parts` と D21 の `diagnostics` を返す（§11） */
@@ -209,7 +210,7 @@ export interface UnpackResult { parts: PartMap; diagnostics: Diagnostic[] }
 
 export interface Engine {
   // ライフサイクル
-  load(parts: PartMap, opts?: { unpackDiagnostics?: Diagnostic[] }): Promise<Result<LoadResult>>;   // 単一ファイルから開くときは unpack の diagnostics を渡す。D21 があれば truncated（§4）
+  load(parts: PartMap, opts?: { unpackDiagnostics?: Diagnostic[] }): Promise<Result<LoadResult>>;   // 単一ファイルから開くときは unpack の diagnostics を渡す。D21 があれば truncated。workbook.json が D24（欠落を含む）なら ok: false で開けない（§4）
   serialize(): Promise<PartMap>;                          // 正規化済み。docs も含む
   contentHash(): Promise<string>;                         // Host.hash(UTF-8(pack(serialize())))。正規形は §4
 

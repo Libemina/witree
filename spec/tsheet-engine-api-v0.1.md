@@ -40,9 +40,17 @@ CLI（Node）  ──直接呼び出し──▶  tsheet-core          ◀──
 
 | メソッド | 内容 |
 |---|---|
-| `load(parts, opts?)` | パートを解析し、スキーマの意味検証（S 系）、データの構造検証（D01〜D09、D19、D22、D24）、実効値の計算、値の検証（D10〜D18、D20、D23）、View の検証（V 系）を行う。`readOnly` の条件は本体仕様 §12 に従う（S 系 error、schemaVersion 不一致、コンフリクトマーカー、単一ファイルの途切れ）。単一ファイルから開くときは、Host が `unpack` の `parts` と `diagnostics` をそれぞれ `parts` と `opts.unpackDiagnostics` に渡す。`unpackDiagnostics` に D21 が 1 件でもあれば、単一ファイルの途切れ（構造不正）として読み取り専用で開き（`readOnlyReason: "truncated"`）、その診断を `LoadResult.diagnostics` に含める |
+| `load(parts, opts?)` | パートを解析し、スキーマの意味検証（S 系）、データの構造検証（D01〜D09、D19、D22、D24）、実効値の計算、値の検証（D10〜D18、D20、D23）、View の検証（V 系）を行う。`readOnly` の条件は本体仕様 §12 に従う（S 系 error、schemaVersion 不一致、コンフリクトマーカー、単一ファイルの途切れ）。単一ファイルから開くときは、Host が `unpack` の `parts` と `diagnostics` をそれぞれ `parts` と `opts.unpackDiagnostics` に渡す。`unpackDiagnostics` に D21 が 1 件でもあれば、単一ファイルの途切れ（構造不正）として読み取り専用で開き（`readOnlyReason: "truncated"`）、その診断を `LoadResult.diagnostics` に含める。`workbook.json` に D24（欠落を含む）がある場合は開けず、`ok: false` を返す（下記） |
 | `serialize()` | 正規化済みの `PartMap` を返す（本体仕様 §11.1、View仕様 §10）。doc の本文、`params` を含む `workbook.json` も含む |
 | `contentHash()` | `serialize()` 結果全体のハッシュ（正規形は下記）。Host は保存時にこれを記録し、外部変更の検出に使う |
+
+`load` の結果は次の 3 つのいずれかである。
+
+- **開けない**（`ok: false`）：`workbook.json` に D24 がある（欠落、JSON 構文エラー、メタスキーマ違反。コンフリクトマーカーを含むために構文エラーになる場合も含む）。`errors` には D21（`opts.unpackDiagnostics`）、`workbook.json` の D22、D24 をこの順に入れる。状態は置き換えない。MVP では error 系の診断のうち開けなくなるのは D24 だけであり、将来はワークブックの修復機能として扱う。
+- **読み取り専用で開く**（`ok: true`、`readOnly: true`）：D21 がある（`truncated`）、D22 がある（`conflictMarkers`）、S 系の error がある（スキーマのパートの欠落による S14 を含む。`schemaError`）、D19 がある（`versionMismatch`）。複数に当たる場合、`readOnlyReason` はこの順で最初に当たるもの 1 つとし、診断はすべて `diagnostics` に含める。
+- **開く**（`ok: true`、`readOnly: false`）：上のいずれにも当たらない。D01〜D09 などの error があっても読み取り専用にはしない（本体仕様 §12）。
+
+スキーマとデータは、マニフェストの `schema` と `data` が指すパスのパートから読む（本体仕様 §2.3）。`data` が指すパートがなければ 0 件のデータとして開く。
 
 `contentHash()` は `Host.hash(UTF-8(pack(serialize())))` である。すなわち、`serialize()` の `PartMap` を `pack`（§11、本体仕様 §2.2）で単一ファイル形式の文字列にし、UTF-8（BOM なし）でバイト列に符号化して `Host.hash` に渡した結果を返す。パートの順序・区切り行・`%%` で始まる行のエスケープ・末尾の改行はすべて本体仕様 §2.2 の規則に従い、これとは別の連結形式は定めない。エンジンが文字列をバイト列にしてハッシュするときは、常に UTF-8（BOM なし）で符号化する。UTF-8 で表せない孤立サロゲート（対になっていないサロゲート）は U+FFFD（`EF BF BD`）に置き換える（`TextEncoder` と同じ）。`data.jsonl` では孤立サロゲートをエスケープで書き出す（本体仕様 §11.1）ため、この置き換えは起きない。起きうるのは、JSON でないパート（doc の本文など）に API から孤立サロゲートが渡された場合である。Host がパートをファイルに書き出すときも同じ規則で UTF-8 にし、ファイルのバイト列と `contentHash()` の入力を一致させる。
 
