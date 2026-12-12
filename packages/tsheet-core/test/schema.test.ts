@@ -504,9 +504,10 @@ describe("S06：継承元", () => {
   test("fromType なしで、field を持つ祖先候補が 1 つもない", () => {
     const { diagnostics } = load("param-sheet", (s) => {
       fieldDef(s, "System", "ntp")["inherit"] = true;
-      typeDef(s, "Site")["fields"] = { code: fieldDef(s, "Site", "code") };
+      const site = (id: string) => fieldDef(s, "Site", id);
+      typeDef(s, "Site")["fields"] = { code: site("code"), domain: site("domain"), mgmtSubnet: site("mgmtSubnet") };
     });
-    // Site.fields を code だけにしたので、ntp・dns・syslog の候補がなくなる（unique の code は残る）
+    // Site.fields から ntp・dns・syslog を除いたので、その候補がなくなる（unique の code と、式が参照する domain・mgmtSubnet は残す）
     expect(summary(diagnostics)).toEqual([
       ["S06", "noAncestorCandidate", "System", "ntp"],
       ["S06", "noAncestorCandidate", "System", "dns"],
@@ -800,6 +801,65 @@ describe("S13：ルートノードに関する違反", () => {
       obj(rootDef(s)["fields"])["label"] = { type: "string", formula: 'fiscalYear & "年度"' };
     });
     expect(diagnostics).toEqual([]);
+  });
+});
+
+describe("S07：式（formula・rollup の where・checks）", () => {
+  test("formula の参照の誤りは、式を持つフィールドを at にして報告する", () => {
+    const { diagnostics, readOnly } = load("param-sheet", (s) => {
+      fieldDef(s, "Device", "fqdn")["formula"] = 'hostname & "." & parent.nope';
+    });
+    const d = expectOnly(diagnostics, "S07", "parentFieldMissing", { part: "schema.json", type: "Device", field: "fqdn" });
+    expect(d.detail).toMatchObject({ purpose: "formula", field: "nope", parentTypes: ["Site"], position: 17, end: 28 });
+    expect(readOnly).toBe(true);
+  });
+
+  test("formula の構文エラー", () => {
+    const { diagnostics } = load("wbs", (s) => {
+      fieldDef(s, "Task", "wbs")["formula"] = "OUTLINE(";
+    });
+    expectOnly(diagnostics, "S07", "syntax", { part: "schema.json", type: "Task", field: "wbs" });
+  });
+
+  test("checks の式は結果が boolean でなければならず、診断は check の id を持つ", () => {
+    const { diagnostics } = load("param-sheet", (s) => {
+      obj((typeDef(s, "Device")["checks"] as unknown[])[0])["expr"] = "mgmtIp";
+    });
+    const d = expectOnly(diagnostics, "S07", "resultNotBoolean", { part: "schema.json", type: "Device" });
+    expect(d.detail).toMatchObject({ purpose: "check", check: "mgmtInSubnet", actual: "string" });
+  });
+
+  test("rollup の where は sourceType を文脈にする（式を持つフィールドの型ではない）", () => {
+    const { diagnostics } = load("budget", (s) => {
+      rollupOf(s, "Account", "months")["where"] = "ISBLANK(months)";
+    });
+    const d = expectOnly(diagnostics, "S07", "unknownField", { part: "schema.json", type: "Account", field: "months" });
+    expect(d.detail).toMatchObject({ purpose: "rollupWhere", type: "Entry", field: "months" });
+  });
+
+  test("sourceType が未定義の rollup の where は S01 だけを出し、S07 は出さない", () => {
+    const { diagnostics } = load("budget", (s) => {
+      rollupOf(s, "Account", "months")["sourceType"] = "Nope";
+      rollupOf(s, "Account", "months")["where"] = "nope";
+    });
+    expect(codes(diagnostics)).toEqual(["S01"]);
+  });
+
+  test("サンプルの式（formula・where・checks）はどれも S07 を出さない", () => {
+    for (const name of EXAMPLES) expect(codes(load(name).diagnostics)).not.toContain("S07");
+  });
+
+  test("S07 はほかの S 系の後に、式の順（コンテナの宣言順）で並ぶ", () => {
+    const { diagnostics } = load("param-sheet", (s) => {
+      typeDef(s, "Vlan")["unique"] = [{ fields: ["nope"], scope: "parent" }];
+      obj((typeDef(s, "Interface")["checks"] as unknown[])[0])["expr"] = "nope2";
+      fieldDef(s, "Device", "fqdn")["formula"] = "nope1";
+    });
+    expect(summary(diagnostics)).toEqual([
+      ["S10", "uniqueFieldMissing", "Vlan", "nope"],
+      ["S07", "unknownField", "Device", "fqdn"],
+      ["S07", "unknownField", "Interface", undefined],
+    ]);
   });
 });
 

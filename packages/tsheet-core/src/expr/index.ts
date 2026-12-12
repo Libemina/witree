@@ -19,3 +19,6 @@ export type {
 } from "./ast.ts";
 export { EXPR_LIMITS } from "./limits.ts";
 export { exprDepth, parseExpression } from "./parser.ts";
+// X-02：参照解決と型検査（S07）。
+export { checkExpression, EXPR_DIAGNOSTIC_CODE, type ExprCheckReason } from "./check.ts";
+export { FUNCTIONS, type ExprType, type FunctionSignature, type ParamKind } from "./functions.ts";

@@ -1,4 +1,4 @@
-// スキーマの意味検証（本体仕様 §12.1 の S 系）。S07（式）・S08（依存の循環）は X-02・X-08 で扱う。
+// スキーマの意味検証（本体仕様 §12.1 の S 系）。S08（依存の循環）は X-08 で扱う。
 //
 // 診断の順序は入力のキー順にしか依存しない（決定性）：
 //  (1) スキーマ全体：S13 rootTypeDeclared → `enums` 宣言順の S09 duplicateEnumValue → S13 unknownParam（キーはコードポイント順）
@@ -6,8 +6,10 @@
 //      次にフィールド宣言順に S13 reservedFieldId → S01（target → sourceType → fromType）→ S09（undefinedEnumRef →
 //      duplicateEnumValue）→ S03 → S04 → S05 → S06 → S09 defaultInvalid → S11 → S13 inheritOnRoot、
 //      次に `unique` 配列順に S01 ancestorType → S10（`fields` 配列順）
+//  (3') 最後に式（model.expressions の順：コンテナの宣言順に formula / rollup の where → checks）の S07（expr/check.ts）
 //  (3) 連鎖抑止：S01 を出した参照は S03〜S06 の対象外、S04 を出したフィールドは S05 の対象外、
-//      enumRef が未定義のフィールドは default の列挙検査をスキップする（values.ts）
+//      enumRef が未定義のフィールドは default の列挙検査をスキップする（values.ts）、
+//      sourceType が未定義の rollup の where は S07 の対象外（文脈の型が決まらない）
 //
 // 仕様に明記がなく、保守的に解釈した点（PR の「仕様の確認事項」にも記載）：
 //  - 予約名 "Root" は `inherit.fromType` でだけルートを指す。`children` のキー・`ref.target`・`sourceType`・
@@ -31,6 +33,7 @@ import {
   type SchemaModel,
   type TypeDef,
 } from "./model.ts";
+import { checkExpressionIn, problemToDiagnostic } from "../expr/check.ts";
 import { checkDefaultValue } from "./values.ts";
 
 export interface ValidateSchemaOptions {
@@ -385,12 +388,35 @@ function validateContainer(model: SchemaModel, containers: readonly TypeDef[], c
   }
 }
 
-/** スキーマの意味検証（S01〜S06、S09〜S13）。診断の順序は入力のキー順にだけ依存する。 */
+/** S07：スキーマ内の式（formula・rollup の where・checks）の構文・参照・型。 */
+function validateExpressions(model: SchemaModel, part: PartPath, out: Diagnostic[]): void {
+  for (const src of model.expressions) {
+    let type: ContainerName = src.owner;
+    if (src.purpose === "rollupWhere") {
+      const computed = src.field === undefined ? undefined : model.typeOrRoot(src.owner)?.fieldIndex.get(src.field)?.computed;
+      if (computed?.kind !== "rollup") continue;
+      type = computed.sourceType;
+    }
+    const container = model.typeOrRoot(type);
+    if (container === undefined) continue; // S01 で報告済み
+    const ctx = { type, purpose: src.purpose };
+    const at: NonNullable<Diagnostic["at"]> = { part, type: src.owner };
+    if (src.field !== undefined) at.field = src.field;
+    for (const p of checkExpressionIn(model, src.text, ctx, container).problems) {
+      const d = problemToDiagnostic(p, ctx, at);
+      if (src.check !== undefined) d.detail = { ...d.detail, check: src.check };
+      out.push(d);
+    }
+  }
+}
+
+/** スキーマの意味検証（S01〜S07、S09〜S13）。診断の順序は入力のキー順にだけ依存する。 */
 export function validateSchema(model: SchemaModel, opts: ValidateSchemaOptions = {}): Diagnostic[] {
   const c = new Collector(opts.part ?? "schema.json");
   const containers: readonly TypeDef[] = [model.root, ...model.types];
   validateGlobal(model, opts.paramKeys, c);
   for (const container of containers) validateContainer(model, containers, container, c);
+  validateExpressions(model, opts.part ?? "schema.json", c.out);
   return c.out;
 }
 
