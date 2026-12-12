@@ -59,6 +59,8 @@ export interface ExprCheckResult {
   /** 誤りがなければ ExprInfo。 */
   readonly info?: ExprInfo;
   readonly problems: readonly ExprProblem[];
+  /** 解決できた参照（誤りがあっても返す。構文エラーでは空）。依存グラフ（S08、schema/deps.ts）が使う。 */
+  readonly references: ExprInfo["references"];
 }
 
 /** S07 の診断コード。 */
@@ -146,13 +148,13 @@ class Checker {
     return "error";
   }
 
-  info(resultType: ExprType): ExprInfo {
+  references(): ExprInfo["references"] {
     const sorted = (s: ReadonlySet<string>): string[] => [...s].sort(compareCodePoints);
-    return {
-      resultType,
-      references: { self: sorted(this.self), parent: sorted(this.parent), root: sorted(this.root) },
-      functions: sorted(this.functions),
-    };
+    return { self: sorted(this.self), parent: sorted(this.parent), root: sorted(this.root) };
+  }
+
+  info(resultType: ExprType): ExprInfo {
+    return { resultType, references: this.references(), functions: [...this.functions].sort(compareCodePoints) };
   }
 
   check(node: ExprNode): T {
@@ -375,7 +377,7 @@ function syntaxProblem(reason: ParseErrorReason, position: number, message: stri
  */
 export function checkExpressionIn(schema: SchemaModel, text: string, ctx: ExprContext, container: TypeDef | undefined): ExprCheckResult {
   const parsed = parseExpression(text);
-  if (!parsed.ok) return { problems: [syntaxProblem(parsed.error.reason, parsed.error.position, parsed.error.message)] };
+  if (!parsed.ok) return { problems: [syntaxProblem(parsed.error.reason, parsed.error.position, parsed.error.message)], references: { self: [], parent: [], root: [] } };
   const nodeContext = ctx.type !== "none" && ctx.purpose !== "labelExpr";
   const checker = new Checker(schema, nodeContext ? container : undefined);
   const t = checker.check(parsed.ast);
@@ -394,8 +396,8 @@ export function checkExpressionIn(schema: SchemaModel, text: string, ctx: ExprCo
       detail: { purpose: ctx.purpose, actual: t },
     });
   }
-  if (checker.problems.length > 0 || t === "error") return { problems: checker.problems };
-  return { info: checker.info(t), problems: [] };
+  if (checker.problems.length > 0 || t === "error") return { problems: checker.problems, references: checker.references() };
+  return { info: checker.info(t), problems: [], references: checker.references() };
 }
 
 /**

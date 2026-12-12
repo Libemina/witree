@@ -863,6 +863,45 @@ describe("S07：式（formula・rollup の where・checks）", () => {
   });
 });
 
+describe("S08：計算の依存関係の循環", () => {
+  test("formula が自分自身を参照すると、成分の最初のフィールドを at にして報告する", () => {
+    const { diagnostics, readOnly } = load("wbs", (s) => {
+      fieldDef(s, "Task", "days")["formula"] = "DAYS(end, start) + days";
+    });
+    const d = expectOnly(diagnostics, "S08", "sameNode", { part: "schema.json", type: "Task", field: "days" });
+    expect(d.detail).toEqual({ reason: "sameNode", fields: [{ type: "Task", field: "days" }] });
+    expect(readOnly).toBe(true);
+  });
+
+  test("rollup と子の formula の parent.x の往復は mixedDirection", () => {
+    const { diagnostics } = load("param-sheet", (s) => {
+      fieldDef(s, "Device", "fqdn")["formula"] = 'hostname & "." & parent.domain';
+      fieldDef(s, "Site", "domain")["formula"] = 'IF(deviceCount > 0, "a.example", "b.example")';
+      fieldDef(s, "Site", "deviceCount")["rollup"] = { sourceType: "Device", sourceField: "fqdn", fn: "countDistinct" };
+    });
+    const d = expectOnly(diagnostics, "S08", "mixedDirection", { part: "schema.json", type: "Site", field: "domain" });
+    expect(d.detail?.["fields"]).toEqual([
+      { type: "Site", field: "domain" },
+      { type: "Site", field: "deviceCount" },
+      { type: "Device", field: "fqdn" },
+    ]);
+  });
+
+  test("サンプルはどれも S08 を出さない（自己集計・wavg の weight・formula が rollup を参照する）", () => {
+    for (const name of EXAMPLES) expect(codes(load(name).diagnostics)).not.toContain("S08");
+  });
+
+  test("S07 の誤りがある式でも、解決できた参照から循環を検出し、S07 の後に並べる", () => {
+    const { diagnostics } = load("wbs", (s) => {
+      fieldDef(s, "Task", "days")["formula"] = "days + nope";
+    });
+    expect(summary(diagnostics)).toEqual([
+      ["S07", "unknownField", "Task", "days"],
+      ["S08", "sameNode", "Task", "days"],
+    ]);
+  });
+});
+
 describe("readOnly の判定", () => {
   test("warning だけ（S02 と S12）では false", () => {
     const result = load("param-sheet", (s) => {

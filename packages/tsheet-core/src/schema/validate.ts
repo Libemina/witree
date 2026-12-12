@@ -1,4 +1,4 @@
-// スキーマの意味検証（本体仕様 §12.1 の S 系）。S08（依存の循環）は X-08 で扱う。
+// スキーマの意味検証（本体仕様 §12.1 の S 系）。
 //
 // 診断の順序は入力のキー順にしか依存しない（決定性）：
 //  (1) スキーマ全体：S13 rootTypeDeclared → `enums` 宣言順の S09 duplicateEnumValue → S13 unknownParam（キーはコードポイント順）
@@ -6,7 +6,8 @@
 //      次にフィールド宣言順に S13 reservedFieldId → S01（target → sourceType → fromType）→ S09（undefinedEnumRef →
 //      duplicateEnumValue）→ S03 → S04 → S05 → S06 → S09 defaultInvalid → S11 → S13 inheritOnRoot、
 //      次に `unique` 配列順に S01 ancestorType → S10（`fields` 配列順）
-//  (3') 最後に式（model.expressions の順：コンテナの宣言順に formula / rollup の where → checks）の S07（expr/check.ts）
+//  (3') 次に式（model.expressions の順：コンテナの宣言順に formula / rollup の where → checks）の S07（expr/check.ts）
+//  (3'') 最後に依存の循環 S08（schema/deps.ts。成分ごとに 1 件、成分の最初のフィールドの宣言順）
 //  (3) 連鎖抑止：S01 を出した参照は S03〜S06 の対象外、S04 を出したフィールドは S05 の対象外、
 //      enumRef が未定義のフィールドは default の列挙検査をスキップする（values.ts）、
 //      sourceType が未定義の rollup の where は S07 の対象外（文脈の型が決まらない）
@@ -34,6 +35,7 @@ import {
   type TypeDef,
 } from "./model.ts";
 import { checkExpressionIn, problemToDiagnostic } from "../expr/check.ts";
+import { buildDependencyGraph, findDependencyCycles } from "./deps.ts";
 import { checkDefaultValue } from "./values.ts";
 
 export interface ValidateSchemaOptions {
@@ -410,13 +412,27 @@ function validateExpressions(model: SchemaModel, part: PartPath, out: Diagnostic
   }
 }
 
-/** スキーマの意味検証（S01〜S07、S09〜S13）。診断の順序は入力のキー順にだけ依存する。 */
+/** S08：計算の依存関係がインスタンス上で循環しうる成分（§8.4）。 */
+function validateCycles(model: SchemaModel, c: Collector): void {
+  for (const cycle of findDependencyCycles(buildDependencyGraph(model))) {
+    const first = cycle.nodes[0];
+    if (first === undefined) continue;
+    const names = cycle.nodes.map((n) => `${n.type}.${n.field}`).join("・");
+    const why = cycle.reason === "sameNode" ? "同じノードの中で" : "親子をまたいで";
+    c.add(CODES.cycle, "error", `計算の依存関係が${why}循環しています（${names}）`, { type: first.type, field: first.field }, cycle.reason, {
+      fields: cycle.nodes.map((n) => ({ type: n.type, field: n.field })),
+    });
+  }
+}
+
+/** スキーマの意味検証（S01〜S13）。診断の順序は入力のキー順にだけ依存する。 */
 export function validateSchema(model: SchemaModel, opts: ValidateSchemaOptions = {}): Diagnostic[] {
   const c = new Collector(opts.part ?? "schema.json");
   const containers: readonly TypeDef[] = [model.root, ...model.types];
   validateGlobal(model, opts.paramKeys, c);
   for (const container of containers) validateContainer(model, containers, container, c);
   validateExpressions(model, opts.part ?? "schema.json", c.out);
+  validateCycles(model, c);
   return c.out;
 }
 
