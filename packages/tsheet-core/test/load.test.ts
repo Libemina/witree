@@ -516,3 +516,85 @@ describe("決定性", () => {
     expect(ofCode(loaded(parts), "D22").map((d) => d.at?.part)).toEqual(["docs/a.md", "docs/b.md"]);
   });
 });
+
+describe("D10（保存値の型・制約）", () => {
+  // Site に型ごとのフィールドを足したスキーマ。
+  const schemaWithFields = (): unknown => ({
+    ...SCHEMA,
+    root: { ...SCHEMA.root, fields: { fy: { type: "number", integer: true } } },
+    types: {
+      ...SCHEMA.types,
+      Site: {
+        ...SCHEMA.types.Site,
+        fields: {
+          name: { type: "string" },
+          cost: { type: "decimal", scale: 2 },
+          tags: { type: "enum", multiple: true, values: [{ value: "a" }, { value: "b" }] },
+          day: { type: "date" },
+        },
+      },
+    },
+  });
+  const site = (values: Record<string, unknown>): Rec[] => [rec(1, "Site", null, "a0", { values }), ...VALID.slice(1)];
+
+  test("正規化できる値・null は D10 にならず、レコードの値は書き換えない", () => {
+    const values = { name: "", cost: "1.5", tags: ["b", "a"], day: null };
+    const w = loaded(workbook({ schema: schemaWithFields(), records: site(values) }));
+    expect(w.diagnostics).toEqual([]);
+    expect(w.nodes[0]?.values).toEqual(values);
+  });
+
+  test("違反ごとに D10 を報告し、位置と値を付ける", () => {
+    const w = loaded(workbook({ schema: schemaWithFields(), records: site({ name: 1, cost: "1.234", tags: ["a", "a"], day: "2026-02-30" }) }));
+    expect(codesOf(w.diagnostics)).toEqual(["D10", "D10", "D10", "D10"]);
+    expect(w.diagnostics.map((d) => d.detail)).toEqual([
+      { reason: "jsonType", value: 1 },
+      { reason: "scale", value: "1.234" },
+      { reason: "duplicate", value: ["a", "a"] },
+      { reason: "dateFormat", value: "2026-02-30" },
+    ]);
+    expect(w.diagnostics[1]).toMatchObject({ severity: "error", at: { node: id(1), field: "cost", part: "data.jsonl", line: 1 } });
+    expect(w.nodes[0]?.values["cost"]).toBe("1.234");
+    expect(w.readOnly).toBe(false);
+  });
+
+  test("params の値も検査する（workbook.json の位置）", () => {
+    const w = loaded(workbook({ schema: schemaWithFields(), manifest: { ...MANIFEST, params: { fy: 2026.5 } } }));
+    const d10 = ofCode(w, "D10");
+    expect(d10).toHaveLength(1);
+    expect(d10[0]).toMatchObject({ at: { field: "fy", part: "workbook.json" }, detail: { reason: "integer", value: 2026.5 } });
+    expect(d10[0]?.at && Object.hasOwn(d10[0].at, "node")).toBe(false);
+    expect(loaded(workbook({ schema: schemaWithFields() })).diagnostics).toEqual([]);
+  });
+
+  test("params → レコードの順で、木構造の診断の後に並ぶ", () => {
+    const records = [...site({ day: "x" }), rec(9, "Nope", null, "b0", { values: { day: "x" } })];
+    const w = loaded(workbook({ schema: schemaWithFields(), records, manifest: { ...MANIFEST, params: { fy: "2026" } } }));
+    expect(codesOf(w.diagnostics)).toEqual(["D03", "D10", "D10"]);
+    expect(ofCode(w, "D10").map((d) => d.at?.part)).toEqual(["workbook.json", "data.jsonl"]);
+  });
+
+  test("スキーマにないフィールド・スキーマにない型のレコードは対象外", () => {
+    const w = loaded(workbook({ schema: schemaWithFields(), records: site({ extra: 1, name: "x" }) }));
+    expect(ofCode(w, "D10")).toEqual([]);
+  });
+
+  test("id が重複したレコードは最初のものだけを検査する", () => {
+    const records = [...site({ day: "2026-01-01" }), rec(1, "Site", null, "a1", { values: { day: "bad" } })];
+    const w = loaded(workbook({ schema: schemaWithFields(), records }));
+    expect(codesOf(w.diagnostics)).toEqual(["D02"]);
+  });
+
+  test("スキーマを読めないときは検査しない", () => {
+    const w = loaded(workbook({ schema: { specVersion: "0.1" }, records: site({ name: 1 }) }));
+    expect(ofCode(w, "D10")).toEqual([]);
+  });
+
+  test("孤立サロゲートを含む string は D10（JSON のエスケープから）", () => {
+    const parts = workbook({ schema: schemaWithFields() });
+    parts["data.jsonl"] = (parts["data.jsonl"] ?? "").replace('"values":{}', '"values":{"name":"a\\ud83d"}');
+    const w = loaded(parts);
+    expect(ofCode(w, "D10").map((d) => d.detail?.["reason"])).toEqual(["loneSurrogate"]);
+    expect(w.nodes[0]?.values["name"]).toBe("a\ud83d");
+  });
+});

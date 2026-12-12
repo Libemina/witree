@@ -642,6 +642,18 @@ describe("S09：列挙と default", () => {
       expect(ok.diagnostics).toEqual([]);
     });
 
+    test("decimal は正規化できる桁（超過桁が 0 だけ）なら適合する", () => {
+      const withDefault = (value: unknown) => (s: Obj) => void (fieldDef(s, "Entry", "amount")["default"] = value);
+      expect(load("budget", withDefault("100.00")).diagnostics).toEqual([]);
+      expect(load("budget", withDefault("100.01")).diagnostics[0]?.detail?.["violation"]).toBe("scale");
+    });
+
+    test("string の孤立サロゲートは不適合", () => {
+      const withDefault = (value: unknown) => (s: Obj) => void (fieldDef(s, "Vlan", "name")["default"] = value);
+      expect(load("param-sheet", withDefault("a\ud83d")).diagnostics[0]?.detail?.["violation"]).toBe("loneSurrogate");
+      expect(load("param-sheet", withDefault("a😀")).diagnostics).toEqual([]);
+    });
+
     test("multiple の enum は重複のない配列", () => {
       const withDefault = (value: unknown) => (s: Obj) => {
         fieldDef(s, "Interface", "speed")["multiple"] = true;

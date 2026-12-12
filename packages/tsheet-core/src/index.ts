@@ -22,3 +22,4 @@ export { EXPR_LIMITS, exprDepth, parseExpression, type BinaryOperator, type Expr
 export { validateViews, VIEW_DIAGNOSTIC_CODES, type ValidateViewsInput, type ValidateViewsResult, type ViewSource, type ViewStatus, type ViewDef, type ViewColumn, type MarksDef } from "./view/index.ts";
 export { loadWorkbook, MANIFEST_PART, type DataRecord, type InvalidLine, type LoadedWorkbook, type LoadWorkbookOptions, type Manifest } from "./load/index.ts";
 export { conflictMarkerLines } from "./load/conflict.ts";
+export { checkValues, hasLoneSurrogate, normalizeValue, normalizeValues, validateStoredValues, VALUE_DIAGNOSTIC_CODE, type NormalizeResult, type NormalizeValuesResult, type ValueRecord, type ValueSource, type ValueViolation, type ValueViolationEntry } from "./value/index.ts";
