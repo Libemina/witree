@@ -18,3 +18,4 @@ export { loadSchema, parseSchema, validateSchema, hasSchemaError, SCHEMA_DIAGNOS
 export { compareOrder, orderBetween, sortSiblings } from "./order.ts";
 export { checkExpression, EXPR_DIAGNOSTIC_CODE, FUNCTIONS, type ExprCheckReason, type ExprType, type FunctionSignature, type ParamKind } from "./expr/index.ts";
 export { EXPR_LIMITS, exprDepth, parseExpression, type BinaryOperator, type ExprNode, type ParseError, type ParseErrorReason, type ParseResult, type RefScope, type Span } from "./expr/index.ts";
+export { validateViews, VIEW_DIAGNOSTIC_CODES, type ValidateViewsInput, type ValidateViewsResult, type ViewSource, type ViewStatus, type ViewDef, type ViewColumn, type MarksDef } from "./view/index.ts";
