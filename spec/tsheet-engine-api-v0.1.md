@@ -142,6 +142,8 @@ Op は「選択中の行の下」「最後の兄弟の後ろ」のような相�
 
 各ノードの各フィールドについて、`stored` → `inherited` → `rollup` / `formula` → `default-input`（`whenNoSource: "input"` の入力値）→ `empty` の順で `source` を決め、`NodeView.effective` に値と由来（継承元 `from`）を返す。UI は `source` を使って継承値・計算値の見た目を変える。
 
+`source: "inherited"` の `from` は **値の出どころ** のノードとする。候補（本体仕様 §8.2）の実効値がそれ自身も継承したものであれば、その `from` を引き継ぐ（例：Task ← Task ← Task では値を保存している Task、System が Device から、Device が Site から継承する場合は Site）。候補の実効値が `null`（明示的な空）の場合も `inherited` とし、`null` を保存しているノードを `from` にする。ルートのフィールド（`params`）から継承した場合は、ルートがノード ID を持たないので `from` を付けない。候補が見つからない場合と、候補の実効値が空の場合は `empty` とし、`from` を付けない。
+
 ### 7.2 再計算
 
 MVP は **全体再計算＋メモ化** とする。`apply` のたびに、依存グラフ（本体仕様 §8.4）上でトポロジカル順に評価し直し、前回の結果と比較して `ChangeSet.effective` を作る。静的な依存グラフは S08 の循環検出に必要なので常に保持する。差分再計算への切り替えは内部実装の変更にとどめ、API は変えない。
