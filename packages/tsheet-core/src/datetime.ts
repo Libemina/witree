@@ -7,15 +7,15 @@
 //  - 小数秒は桁数を制限しない。末尾の 0 は値を変えない。
 //  - 秒の 60（うるう秒）は表を持たずにどの分でも受理し、その分の 59 秒台の後・次の分の 00 秒の前に置く。
 
-const DATE = /^([0-9]{4})-([0-9]{2})-([0-9]{2})$/;
-const DATETIME = /^([0-9]{4})-([0-9]{2})-([0-9]{2})T([0-9]{2}):([0-9]{2}):([0-9]{2})(?:\.([0-9]+))?(?:Z|([+-])([0-9]{2}):([0-9]{2}))$/;
+export const DATE = /^([0-9]{4})-([0-9]{2})-([0-9]{2})$/;
+export const DATETIME = /^([0-9]{4})-([0-9]{2})-([0-9]{2})T([0-9]{2}):([0-9]{2}):([0-9]{2})(?:\.([0-9]+))?(?:Z|([+-])([0-9]{2}):([0-9]{2}))$/;
 
 /** 先発グレゴリオ暦の閏年。 */
-function isLeapYear(year: number): boolean {
+export function isLeapYear(year: number): boolean {
   return year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
 }
 
-function daysInMonth(year: number, month: number): number {
+export function daysInMonth(year: number, month: number): number {
   switch (month) {
     case 2:
       return isLeapYear(year) ? 29 : 28;
@@ -29,12 +29,12 @@ function daysInMonth(year: number, month: number): number {
   }
 }
 
-function isRealDate(year: number, month: number, day: number): boolean {
+export function isRealDate(year: number, month: number, day: number): boolean {
   return month >= 1 && month <= 12 && day >= 1 && day <= daysInMonth(year, month);
 }
 
 /** 1970-01-01 からの日数（先発グレゴリオ暦。年 0〜9999 で整数演算が正確な範囲に収まる）。 */
-function daysFromCivil(year: number, month: number, day: number): number {
+export function daysFromCivil(year: number, month: number, day: number): number {
   const y = month <= 2 ? year - 1 : year;
   const era = Math.floor(y / 400);
   const yoe = y - era * 400;
