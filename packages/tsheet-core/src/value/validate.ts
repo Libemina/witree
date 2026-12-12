@@ -1,0 +1,83 @@
+// 保存値の検査（D10、本体仕様 §6.2・§12.2）。data.jsonl のレコードと `workbook.json` の `params`（§3.1）を対象にする。
+//
+// - レコードの値は書き換えない（正規化した値を書き出すのは serialize の役割）。
+// - スキーマにないフィールド（D15）、スキーマにない型のレコード（D03）は対象外。
+// - 計算結果（rollup / formula）の型の不適合は評価の役割で、ここでは保存値だけを見る。
+import type { Diagnostic, FieldId, NodeId, PartPath, TypeName } from "../api.ts";
+import type { SchemaModel, TypeDef } from "../schema/model.ts";
+import { normalizeValue, type ValueViolation } from "./normalize.ts";
+
+export const VALUE_DIAGNOSTIC_CODE = "D10";
+
+const MESSAGES: Record<ValueViolation, string> = {
+  jsonType: "値の型がフィールドの型と一致しません",
+  notFinite: "NaN・Infinity は number の値にできません",
+  integer: "integer のフィールドに整数でない値があります",
+  min: "値が min より小さくなっています",
+  max: "値が max より大きくなっています",
+  scale: "decimal の小数桁が scale を超えています",
+  decimalFormat: "decimal の保存形式（10 進文字列）ではありません",
+  dateFormat: "date の保存形式（実在する YYYY-MM-DD）ではありません",
+  datetimeFormat: "datetime の保存形式（オフセット付きの RFC 3339）ではありません",
+  enumValue: "列挙値に定義されていない値です",
+  duplicate: "配列に同じ値が重複しています",
+  refFormat: "ref の値が UUIDv4（小文字）の形式ではありません",
+  loneSurrogate: "対になっていないサロゲートを含んでいます",
+};
+
+/** 値の検査の対象。 */
+export interface ValueSource {
+  readonly values: Readonly<Record<FieldId, unknown>>;
+  readonly node?: NodeId;
+  readonly line?: number;
+}
+
+/** 1 つのコンテナ（型またはルート）の値を検査して D10 を返す。キーの順（入力の順）に並ぶ。 */
+export function checkValues(type: TypeDef, source: ValueSource, part: PartPath): Diagnostic[] {
+  const diagnostics: Diagnostic[] = [];
+  for (const key of Object.keys(source.values)) {
+    const field = type.fieldIndex.get(key);
+    if (field === undefined) continue;
+    const raw = source.values[key];
+    const result = normalizeValue(field, raw);
+    if (result.ok) continue;
+    const at: NonNullable<Diagnostic["at"]> = {};
+    if (source.node !== undefined) at.node = source.node;
+    at.field = key;
+    at.part = part;
+    if (source.line !== undefined) at.line = source.line;
+    diagnostics.push({
+      code: VALUE_DIAGNOSTIC_CODE,
+      severity: "error",
+      message: `${key}：${MESSAGES[result.violation]}`,
+      at,
+      detail: { reason: result.violation, value: raw },
+    });
+  }
+  return diagnostics;
+}
+
+/** data.jsonl のレコード（id ごとに最初のもの）。 */
+export interface ValueRecord {
+  readonly id: NodeId;
+  readonly type: TypeName;
+  readonly values: Readonly<Record<FieldId, unknown>>;
+  readonly line: number;
+}
+
+/**
+ * 保存値を検査する。順序は params → レコード（入力の順）。
+ * @param paramsPart params を持つパート（`workbook.json`）
+ */
+export function validateStoredValues(
+  schema: SchemaModel,
+  input: { readonly params: Readonly<Record<FieldId, unknown>>; readonly paramsPart: PartPath; readonly records: readonly ValueRecord[]; readonly dataPart: PartPath },
+): Diagnostic[] {
+  const diagnostics = checkValues(schema.root, { values: input.params }, input.paramsPart);
+  for (const record of input.records) {
+    const type = schema.typeIndex.get(record.type);
+    if (type === undefined) continue;
+    diagnostics.push(...checkValues(type, { values: record.values, node: record.id, line: record.line }, input.dataPart));
+  }
+  return diagnostics;
+}
