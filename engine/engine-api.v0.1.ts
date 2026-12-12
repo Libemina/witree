@@ -41,7 +41,7 @@ export interface Host {
   };
   actor?: string;                                  // 利用者の識別子。未設定なら createdBy / updatedBy を書かない（本体仕様 §11.2）
   ids: { newId(): NodeId };
-  hash(bytes: Uint8Array): string;                 // 同期。内容ハッシュ（外部変更検出・ゴールデンテスト用）
+  hash(bytes: Uint8Array): string;                 // 同期。内容ハッシュ（外部変更検出・ゴールデンテスト用）。MVP では SHA-256 固定、小文字 16 進 64 文字（§3）
   log?(d: Diagnostic): void;
 }
 
@@ -211,7 +211,7 @@ export interface Engine {
   // ライフサイクル
   load(parts: PartMap, opts?: { unpackDiagnostics?: Diagnostic[] }): Promise<Result<LoadResult>>;   // 単一ファイルから開くときは unpack の diagnostics を渡す。D21 があれば truncated（§4）
   serialize(): Promise<PartMap>;                          // 正規化済み。docs も含む
-  contentHash(): Promise<string>;
+  contentHash(): Promise<string>;                         // Host.hash(UTF-8(pack(serialize())))。正規形は §4
 
   // 変更
   preview(tx: Transaction): Promise<Result<ApplyResult>>;   // 適用せずに結果だけ返す
