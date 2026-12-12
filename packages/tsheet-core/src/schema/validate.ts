@@ -4,13 +4,14 @@
 //  (1) スキーマ全体：S13 rootTypeDeclared → `enums` 宣言順の S09 duplicateEnumValue → S13 unknownParam（キーはコードポイント順）
 //  (2) コンテナごと（Root → types 宣言順）：型レベル S02 → S12 → `children` 宣言順の S01、
 //      次にフィールド宣言順に S13 reservedFieldId → S01（target → sourceType → fromType）→ S09（undefinedEnumRef →
-//      duplicateEnumValue）→ S03 → S04 → S05 → S06 → S09 defaultInvalid → S11 → S13 inheritOnRoot、
+//      duplicateEnumValue）→ S03 → S04 → S05 → S06 → S15 → S09 defaultInvalid → S11 → S13 inheritOnRoot、
 //      次に `unique` 配列順に S01 ancestorType → S10（`fields` 配列順）
 //  (3') 次に式（model.expressions の順：コンテナの宣言順に formula / rollup の where → checks）の S07（expr/check.ts）
 //  (3'') 最後に依存の循環 S08（schema/deps.ts。成分ごとに 1 件、成分の最初のフィールドの宣言順）
 //  (3) 連鎖抑止：S01 を出した参照は S03〜S06 の対象外、S04 を出したフィールドは S05 の対象外、
 //      enumRef が未定義のフィールドは default の列挙検査をスキップする（values.ts）、
-//      sourceType が未定義の rollup の where は S07 の対象外（文脈の型が決まらない）
+//      sourceType が未定義の rollup の where は S07 の対象外（文脈の型が決まらない）、
+//      S15 を出した pattern は default の pattern 検査をスキップする（values.ts）
 //
 // 仕様に明記がなく、保守的に解釈した点（PR の「仕様の確認事項」にも記載）：
 //  - 予約名 "Root" は `inherit.fromType` でだけルートを指す。`children` のキー・`ref.target`・`sourceType`・
@@ -23,6 +24,7 @@
 //  - `unique.scope.ancestorType` がその型の祖先になりえない場合のコードは表にないので、L-04 では診断しない。
 import type { Diagnostic, FieldId, PartPath, TypeName } from "../api.ts";
 import { compareCodePoints } from "../compare.ts";
+import { checkRegex } from "../regex.ts";
 import {
   SCHEMA_DIAGNOSTIC_CODES as CODES,
   type ContainerName,
@@ -323,6 +325,20 @@ function validateField(model: SchemaModel, containers: readonly TypeDef[], field
 
   // S06
   if (computed?.kind === "inherit") validateInherit(model, containers, field, computed, c);
+
+  // S15
+  if (field.type === "string" && field.pattern !== undefined) {
+    const flags = field.patternFlags ?? "";
+    const p = checkRegex(field.pattern, flags);
+    if (p !== undefined) {
+      c.add(CODES.pattern, "error", `pattern が正規表現の制約に違反しています：${p.message}`, at, "invalidPattern", {
+        regex: p.reason,
+        pattern: field.pattern,
+        flags,
+        ...(p.position === undefined ? {} : { position: p.position, end: p.end }),
+      });
+    }
+  }
 
   // S09: default
   if (Object.hasOwn(field, "default")) {

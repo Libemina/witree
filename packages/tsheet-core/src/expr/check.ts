@@ -20,9 +20,13 @@
 //  - 論理の文脈（IF の条件、AND・OR・NOT の引数）は boolean だけ。check・rollupWhere・filter・rule の式は
 //    結果が boolean（または BLANK）でなければならない。formula の結果型とフィールドの型の適合は実行時（D10）に任せる。
 //
+// 正規表現（X-06）：REGEXMATCH のパターンと flags が文字列リテラルなら、正規表現の制約（§10.2）を検査して
+// reason "regex" とする（`detail.regex` に regex.ts の理由）。リテラルでなければ評価時に検査する。
+//
 // 連鎖抑止：誤りを出した部分式は型 "error" になり、それを含む演算・関数ではそれ以上の誤りを出さない。
 import type { Diagnostic, ExprContext, ExprInfo, FieldId, Result } from "../api.ts";
 import { compareCodePoints } from "../compare.ts";
+import { checkRegex, checkRegexFlags } from "../regex.ts";
 import type { FieldDef, SchemaModel, TypeDef } from "../schema/model.ts";
 import type { BinaryNode, CallNode, ExprNode, ParseErrorReason, RefNode, Span } from "./ast.ts";
 import { acceptsParam, FUNCTIONS, paramAt, type ExprType, type ParamKind } from "./functions.ts";
@@ -45,7 +49,8 @@ export type ExprCheckReason =
   | "operandType"
   | "mixedDateDatetime"
   | "listNotAllowed"
-  | "resultNotBoolean";
+  | "resultNotBoolean"
+  | "regex";
 
 /** 式の誤り。位置は原文上の UTF-16 コード単位（`end` は排他的）。 */
 export interface ExprProblem {
@@ -313,13 +318,14 @@ class Checker {
       }
     }
 
-    const fixedCount = sig.rest === undefined;
-    if ((fixedCount && args.length !== sig.params.length) || (!fixedCount && args.length < sig.minArgs)) {
-      const expected = fixedCount ? `${String(sig.params.length)} 個` : `${String(sig.minArgs)} 個以上`;
+    const maxArgs = sig.rest === undefined ? sig.params.length : Infinity;
+    if (args.length < sig.minArgs || args.length > maxArgs) {
+      const expected =
+        sig.minArgs === maxArgs ? `${String(maxArgs)} 個` : maxArgs === Infinity ? `${String(sig.minArgs)} 個以上` : `${String(sig.minArgs)}〜${String(maxArgs)} 個`;
       return this.report("arity", `${name} の引数は ${expected}です（${String(args.length)} 個あります）`, span, {
         name,
         count: args.length,
-        ...(fixedCount ? { expected: sig.params.length } : { min: sig.minArgs }),
+        ...(sig.minArgs === maxArgs ? { expected: maxArgs } : maxArgs === Infinity ? { min: sig.minArgs } : { min: sig.minArgs, max: maxArgs }),
       });
     }
 
@@ -346,6 +352,7 @@ class Checker {
       }
     }
     if (failed) return "error";
+    if (name === "REGEXMATCH" && !this.regexLiteral(args)) return "error";
 
     if (sig.result !== "same") return sig.result;
     const indexes = sig.sameOf ?? types.map((_, i) => i);
@@ -365,6 +372,40 @@ class Checker {
     }
     return acc;
   }
+
+  /**
+   * REGEXMATCH のパターンと flags がリテラルなら正規表現の制約（本体仕様 §10.2）を検査する。違反があれば false。
+   * flags がリテラルでなければフラグなしとして検査する（u なしの構文が最も緩い）。リテラルでない部分は評価時に検査する（E20）。
+   */
+  private regexLiteral(args: readonly ExprNode[]): boolean {
+    const flagsArg = args[2];
+    const flags = flagsArg === undefined ? { value: "", span: undefined } : stringLiteral(flagsArg);
+    if (flags?.span !== undefined) {
+      const p = checkRegexFlags(flags.value);
+      if (p !== undefined) {
+        this.report("regex", p.message, flags.span, { name: "REGEXMATCH", index: 2, regex: p.reason });
+        return false;
+      }
+    }
+    const pattern = stringLiteral(args[1]);
+    if (pattern === undefined) return true;
+    const p = checkRegex(pattern.value, flags?.value ?? "");
+    if (p === undefined) return true;
+    this.report("regex", p.message, pattern.span, {
+      name: "REGEXMATCH",
+      index: 1,
+      regex: p.reason,
+      ...(p.position === undefined ? {} : { patternPosition: p.position, patternEnd: p.end }),
+    });
+    return false;
+  }
+}
+
+/** 括弧を外した文字列リテラルの値。リテラルでなければ undefined。 */
+function stringLiteral(node: ExprNode | undefined): { value: string; span: Span } | undefined {
+  let n = node;
+  while (n?.kind === "paren") n = n.inner;
+  return n?.kind === "string" ? { value: n.value, span: n.span } : undefined;
 }
 
 function syntaxProblem(reason: ParseErrorReason, position: number, message: string): ExprProblem {

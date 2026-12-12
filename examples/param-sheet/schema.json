@@ -101,7 +101,7 @@
       "label": "インターフェース",
       "titleTemplate": "{port}",
       "fields": {
-        "port": { "type": "string", "label": "ポート", "required": true, "pattern": "^(Gi|Te|Twe)[0-9]+(/[0-9]+){1,2}$" },
+        "port": { "type": "string", "label": "ポート", "required": true, "pattern": "^(Gi|Te|Twe)[0-9]+/[0-9]+(/[0-9]+)?$" },
         "description": { "type": "string", "label": "説明" },
         "mode": {
           "type": "enum", "label": "モード", "required": true, "default": "access",

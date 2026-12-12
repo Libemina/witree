@@ -15,11 +15,11 @@ export type ParamKind = "boolean" | "numeric" | "string" | "date" | "formatTarge
 export type ResultKind = Exclude<ExprType, "list" | "blank"> | "same";
 
 export interface FunctionSignature {
-  /** 必須の引数（位置順）。 */
+  /** 位置の決まった引数（位置順）。先頭の `minArgs` 個が必須で、残りは省略できる（可変長でないとき）。 */
   readonly params: readonly ParamKind[];
   /** 可変長の残りの引数の型。undefined なら可変長ではない。 */
   readonly rest?: ParamKind;
-  /** 引数の最小個数（可変長のとき）。 */
+  /** 引数の最小個数。 */
   readonly minArgs: number;
   readonly result: ResultKind;
   /** `same` で型をまとめる対象の引数の位置。undefined なら全引数。 */
@@ -30,6 +30,11 @@ export interface FunctionSignature {
 
 function fixed(params: readonly ParamKind[], result: ResultKind, extra: Partial<Pick<FunctionSignature, "sameOf" | "node">> = {}): FunctionSignature {
   return { params, minArgs: params.length, result, node: extra.node ?? false, ...(extra.sameOf === undefined ? {} : { sameOf: extra.sameOf }) };
+}
+
+/** 末尾の `optionalCount` 個の引数を省略できる関数。 */
+function optional(params: readonly ParamKind[], optionalCount: number, result: ResultKind): FunctionSignature {
+  return { params, minArgs: params.length - optionalCount, result, node: false };
 }
 
 function variadic(rest: ParamKind, minArgs: number, result: ResultKind): FunctionSignature {
@@ -65,7 +70,7 @@ export const FUNCTIONS: ReadonlyMap<string, FunctionSignature> = new Map<string,
   ["NOW", fixed([], "datetime")],
   ["OR", variadic("boolean", 1, "boolean")],
   ["OUTLINE", fixed([], "string", { node: true })],
-  ["REGEXMATCH", fixed(["string", "string"], "boolean")],
+  ["REGEXMATCH", optional(["string", "string", "string"], 1, "boolean")],
   ["RIGHT", fixed(["string", "numeric"], "string")],
   ["ROUND", fixed(["numeric", "numeric"], "same", { sameOf: [0] })],
   ["TODAY", fixed([], "date")],

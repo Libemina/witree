@@ -411,3 +411,75 @@ describe("サンプルの View の式", () => {
     expect(r.ok ? [] : r.errors.map((e) => e.message)).toEqual([]);
   });
 });
+
+describe("REGEXMATCH と正規表現の制約（X-06、本体仕様 §10.2）", () => {
+  /** 失敗した式の最初の誤りの detail。 */
+  function detail(text: string): Record<string, unknown> | undefined {
+    const r = checkExpression(model, text, ctx("Site"));
+    if (r.ok) throw new Error(`${text}: 誤りにならなかった`);
+    return r.errors[0]?.detail;
+  }
+
+  test("flags は省略でき、3 個までなら引数の個数の誤りにならない", () => {
+    expect(typeOf('REGEXMATCH(name, "^a")')).toBe("boolean");
+    expect(typeOf('REGEXMATCH(name, "^a", "iu")')).toBe("boolean");
+    expect(typeOf('REGEXMATCH(name, "^a", "")')).toBe("boolean");
+    expect(reasons("REGEXMATCH(name)")).toEqual(["arity"]);
+    expect(reasons('REGEXMATCH(name, "a", "i", "s")')).toEqual(["arity"]);
+    expect(detail("REGEXMATCH(name)")).toMatchObject({ reason: "arity", min: 2, max: 3, count: 1 });
+    expect(reasons('REGEXMATCH(name, "a", 1)')).toEqual(["argumentType"]);
+  });
+
+  test("リテラルのパターンが制約に違反すると S07（reason: regex）", () => {
+    expect(reasons('REGEXMATCH(name, "(a+)+$")')).toEqual(["regex"]);
+    expect(reasons('REGEXMATCH(name, "(.*a){20}")')).toEqual(["regex"]);
+    expect(reasons('REGEXMATCH(name, "(")')).toEqual(["regex"]);
+    expect(reasons('REGEXMATCH(name, "(?i:a)")')).toEqual(["regex"]);
+    expect(reasons(`REGEXMATCH(name, "${"a".repeat(513)}")`)).toEqual(["regex"]);
+    expect(reasons('REGEXMATCH(name, ("(a*)*"))')).toEqual(["regex"]);
+  });
+
+  test("診断の位置はパターンのリテラル、パターン内の位置は patternPosition", () => {
+    const r = checkExpression(model, 'REGEXMATCH(name, "(a+)+")', ctx("Site"));
+    expect(r.ok).toBe(false);
+    if (r.ok) return;
+    expect(r.errors).toHaveLength(1);
+    expect(r.errors[0]).toMatchObject({
+      code: "S07",
+      detail: { reason: "regex", regex: "nestedQuantifier", name: "REGEXMATCH", index: 1, position: 17, end: 24, patternPosition: 4, patternEnd: 5 },
+    });
+  });
+
+  test("リテラルの flags が不正なら flags のリテラルの位置で S07", () => {
+    expect(detail('REGEXMATCH(name, "a", "g")')).toMatchObject({ reason: "regex", regex: "flags", index: 2, position: 22, end: 25 });
+    expect(detail('REGEXMATCH(name, "a", "ii")')).toMatchObject({ reason: "regex", regex: "flags" });
+    // パターンがリテラルでなくても flags は検査する。
+    expect(detail('REGEXMATCH(name, domain, "m")')).toMatchObject({ reason: "regex", regex: "flags" });
+  });
+
+  test("flags によって構文の可否が変わる", () => {
+    // u なしでは Annex B により `{` はただの文字。u 付きでは構文エラー。
+    expect(typeOf('REGEXMATCH(name, "a{")')).toBe("boolean");
+    expect(detail('REGEXMATCH(name, "a{", "u")')).toMatchObject({ reason: "regex", regex: "syntax" });
+    expect(typeOf('REGEXMATCH(name, "\\p{Script=Katakana}+", "u")')).toBe("boolean");
+  });
+
+  test("リテラルでないパターン・flags は parseExpr では検査しない（評価時に検査する）", () => {
+    expect(typeOf("REGEXMATCH(name, domain)")).toBe("boolean");
+    expect(typeOf('REGEXMATCH(name, domain & "+")')).toBe("boolean");
+    expect(typeOf("REGEXMATCH(name, BLANK)")).toBe("boolean");
+    // flags がリテラルでなければフラグなしとして検査する。
+    expect(typeOf('REGEXMATCH(name, "a{", domain)')).toBe("boolean");
+    expect(reasons('REGEXMATCH(name, "(a+)+", domain)')).toEqual(["regex"]);
+  });
+
+  test("制約を満たすパターンは通る", () => {
+    for (const p of ["^a", "(\\d{3}-)+", "(ab)+", "(a+)?", "a+b*", "[(]+", "(?<n>a)\\k<n>", "^(Gi|Te)[0-9]+/[0-9]+(/[0-9]+)?$"]) {
+      expect(typeOf(`REGEXMATCH(name, "${p}")`)).toBe("boolean");
+    }
+  });
+
+  test("誤りのある引数があると正規表現は検査しない（連鎖抑止）", () => {
+    expect(reasons('REGEXMATCH(nope, "(a+)+")')).toEqual(["unknownField"]);
+  });
+});

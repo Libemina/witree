@@ -85,7 +85,7 @@ interface FieldBase {
 /** フィールド定義（§6）。型ごとの追加属性は判別共用体で持つ。 */
 export type FieldDef = FieldBase &
   (
-    | { type: "string"; format?: StringFormat; pattern?: string; minLength?: number; maxLength?: number; multiline: boolean }
+    | { type: "string"; format?: StringFormat; pattern?: string; patternFlags?: string; minLength?: number; maxLength?: number; multiline: boolean }
     | { type: "number"; integer: boolean; min?: number; max?: number; unit?: string }
     | { type: "decimal"; scale: number; min?: string; max?: string; unit?: string }
     | { type: "boolean" }
@@ -213,6 +213,8 @@ export const SCHEMA_DIAGNOSTIC_CODES = {
   maxDepthWithoutRecursion: "S12",
   /** ルートノードに関する違反（`root.fields` の inherit、`types` の Root、`params` の未知のキー、予約語のフィールド ID） */
   root: "S13",
+  /** string フィールドの `pattern` / `patternFlags` が正規表現の制約（§10.2）に違反（regex.ts） */
+  pattern: "S15",
 } as const;
 
 /** S 系診断の `detail.reason`。 */
@@ -239,4 +241,5 @@ export type SchemaDiagnosticReason =
   | "unknownParam"
   | "reservedFieldId"
   | "mixedDirection"
-  | "sameNode";
+  | "sameNode"
+  | "invalidPattern";

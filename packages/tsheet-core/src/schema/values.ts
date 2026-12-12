@@ -10,6 +10,7 @@
 //  - ref は UUIDv4（小文字）の形式だけを見て、参照先の存在は確認しない。
 import { compareDecimal, parseDecimal } from "../decimal.ts";
 import { ucs2length } from "../meta-runtime.ts";
+import { compileRegex } from "../regex.ts";
 import type { EnumValue, FieldDef } from "./model.ts";
 
 /** `default` の違反の種類。 */
@@ -83,13 +84,8 @@ function checkString(field: Extract<FieldDef, { type: "string" }>, value: string
   if (field.minLength !== undefined && length < field.minLength) return "minLength";
   if (field.maxLength !== undefined && length > field.maxLength) return "maxLength";
   if (field.pattern !== undefined) {
-    let re: RegExp | undefined;
-    try {
-      re = new RegExp(`^(?:${field.pattern})$`);
-    } catch {
-      // 不正な正規表現はメタスキーマ（format: regex）で弾かれているはずだが、万一の場合は検査をスキップする。
-      re = undefined;
-    }
+    // 全体一致（§10.2）。制約に違反するパターン（S15）は検査しない。
+    const re = compileRegex(field.pattern, field.patternFlags ?? "", "full");
     if (re !== undefined && !re.test(value)) return "pattern";
   }
   return undefined;

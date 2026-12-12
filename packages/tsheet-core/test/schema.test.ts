@@ -804,6 +804,76 @@ describe("S13：ルートノードに関する違反", () => {
   });
 });
 
+describe("S15：pattern / patternFlags の正規表現の制約", () => {
+  test("サンプルの pattern は制約を満たす（S15 は出ない）", () => {
+    for (const name of EXAMPLES) expect(codes(load(name).diagnostics)).not.toContain("S15");
+  });
+
+  test("patternFlags はモデルに読み込まれ、省略時は無い", () => {
+    const f = fieldOf(modelOf("param-sheet", (s) => void (fieldDef(s, "Site", "code")["patternFlags"] = "iu")), "Site", "code");
+    expect(f.type === "string" ? f.patternFlags : undefined).toBe("iu");
+    const g = fieldOf(modelOf("param-sheet"), "Site", "code");
+    expect(g.type === "string" ? g.patternFlags : "x").toBeUndefined();
+  });
+
+  const cases: [string, (f: Obj) => void, string, Record<string, unknown>][] = [
+    ["ネストした量指定子", (f) => void (f["pattern"] = "^(a+)+$"), "nestedQuantifier", { pattern: "^(a+)+$", flags: "", position: 5, end: 6 }],
+    ["長さの超過", (f) => void (f["pattern"] = "a".repeat(513)), "tooLong", { flags: "" }],
+    ["ES2022 より後の構文", (f) => void (f["pattern"] = "(?i:abc)"), "unsupportedSyntax", { position: 0, end: 4 }],
+    ["重複したフラグ", (f) => void (f["patternFlags"] = "ii"), "flags", { flags: "ii" }],
+    ["u 付きでは構文エラー", (f) => {
+      f["pattern"] = "a{";
+      f["patternFlags"] = "u";
+    }, "syntax", { pattern: "a{", flags: "u" }],
+  ];
+  test.each(cases)("%s", (_label, mutate, regex, detail) => {
+    const { diagnostics, readOnly } = load("param-sheet", (s) => {
+      mutate(fieldDef(s, "Site", "code"));
+    });
+    const d = expectOnly(diagnostics, "S15", "invalidPattern", { part: "schema.json", type: "Site", field: "code" });
+    expect(d.detail).toMatchObject({ regex, ...detail });
+    expect(readOnly).toBe(true);
+  });
+
+  test("フラグ付きで正しいパターンは S15 にならない", () => {
+    const { diagnostics } = load("param-sheet", (s) => {
+      fieldDef(s, "Site", "code")["pattern"] = "\\p{Lu}{3}[0-9]{2}";
+      fieldDef(s, "Site", "code")["patternFlags"] = "u";
+    });
+    expect(diagnostics).toEqual([]);
+  });
+
+  test("root.fields の pattern も検査する", () => {
+    const { diagnostics } = load("budget", (s) => void (rootFieldDef(s, "currentMonth")["pattern"] = "(.*)*"));
+    expectOnly(diagnostics, "S15", "invalidPattern", { part: "schema.json", type: "Root", field: "currentMonth" });
+  });
+
+  test("patternFlags に i・s・u 以外の文字があればメタスキーマ違反（S14）", () => {
+    const { diagnostics, model } = load("param-sheet", (s) => void (fieldDef(s, "Site", "code")["patternFlags"] = "g"));
+    expect(new Set(codes(diagnostics))).toEqual(new Set(["S14"]));
+    expect(String(diagnostics[0]?.detail?.["instancePath"])).toMatch(/patternFlags$/);
+    expect(model).toBeUndefined();
+  });
+
+  test("default の pattern 検査に patternFlags が効く", () => {
+    const ok = load("param-sheet", (s) => {
+      fieldDef(s, "Site", "code")["patternFlags"] = "i";
+      fieldDef(s, "Site", "code")["default"] = "abc12";
+    });
+    expect(ok.diagnostics).toEqual([]);
+    const ng = load("param-sheet", (s) => void (fieldDef(s, "Site", "code")["default"] = "abc12"));
+    expect(summary(ng.diagnostics)).toEqual([["S09", "defaultInvalid", "Site", "code"]]);
+  });
+
+  test("S15 を出した pattern では default の pattern を検査しない（S09 は出ない）", () => {
+    const { diagnostics } = load("param-sheet", (s) => {
+      fieldDef(s, "Site", "code")["pattern"] = "(a+)+";
+      fieldDef(s, "Site", "code")["default"] = "b";
+    });
+    expect(summary(diagnostics)).toEqual([["S15", "invalidPattern", "Site", "code"]]);
+  });
+});
+
 describe("S07：式（formula・rollup の where・checks）", () => {
   test("formula の参照の誤りは、式を持つフィールドを at にして報告する", () => {
     const { diagnostics, readOnly } = load("param-sheet", (s) => {
