@@ -285,6 +285,11 @@
                 "type": "string",
                 "format": "regex"
               },
+              "patternFlags": {
+                "description": "pattern のフラグ（i / s / u の組み合わせ）。重複や正規表現の制約は意味検証 S15 で行う",
+                "type": "string",
+                "pattern": "^[isu]*$"
+              },
               "minLength": {
                 "type": "integer",
                 "minimum": 0

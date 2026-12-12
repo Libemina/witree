@@ -124,6 +124,7 @@ function parseField(id: FieldId, owner: ContainerName, index: number, raw: Raw, 
         {
           format: optString(raw, "format"),
           pattern: optString(raw, "pattern"),
+          patternFlags: optString(raw, "patternFlags"),
           minLength: optNumber(raw, "minLength"),
           maxLength: optNumber(raw, "maxLength"),
         },

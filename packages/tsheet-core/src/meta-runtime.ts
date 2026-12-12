@@ -2,6 +2,7 @@
 // Ajv の standalone 出力は `require("ajv/dist/runtime/…")` で自前の補助関数を読み込むが、
 // ESM で動かすこと、および Ajv を実行時の依存にしないことのために、生成時にここへの参照に置き換える
 // （scripts/meta-validators.ts）。いずれも決定的で、Date・Intl・ロケールに依存しない。
+import { isRegexSyntaxValid } from "./regex.ts";
 
 /**
  * コードポイント数（minLength / maxLength 用）。Ajv の `ajv/dist/runtime/ucs2length` と同じ数え方で、
@@ -57,16 +58,14 @@ const Z_ANCHOR = /[^\\]\\Z/;
 
 /**
  * `format: "regex"`（スキーマ定義の `pattern`）。ECMAScript の正規表現として解釈できるかだけを見る
- * （本体仕様 §10.2）。ajv-formats の `regex` と同じ判定で、フラグは付けずにコンパイルする。
+ * （本体仕様 §10.2）。ajv-formats の `regex` と同じくフラグは付けずに判定するが、ES2022 より後の構文
+ * （修飾子 `(?i:…)` など）は RegExp に渡さずに通す（regex.ts の isRegexSyntaxValid）。新しい構文に対応した
+ * 実行環境だけで構文エラーにならない、という差を出さないためで、それらは意味検証の S15 で拒否する。
+ * フラグ（`patternFlags`）を付けた構文・長さ・ネストした量指定子などの制約も S15 で見る。
  */
 export function regex(str: string): boolean {
   if (Z_ANCHOR.test(str)) return false;
-  try {
-    new RegExp(str);
-    return true;
-  } catch {
-    return false;
-  }
+  return isRegexSyntaxValid(str);
 }
 
 /** 生成コードが `format` キーワードの判定に使う関数の表。 */
