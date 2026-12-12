@@ -155,7 +155,7 @@ views/
 
 | 形式 | 意味 |
 |---|---|
-| `fieldId` | その ID のフィールドを持つ **すべての型** に束縛する。型ごとに `type` が違う場合（Site.name が string、Vlan.name も string など同型なら可）、フィールド型が異なると V02 |
+| `fieldId` | その ID のフィールドを持つ、View に表示する **すべての型**（`tree.types`。省略時は全型）に束縛する。型ごとに `type` が違う場合（Site.name が string、Vlan.name も string など同型なら可）、フィールド型（`type` と `multiple`）が異なると V02。表示しない型のフィールドは判定に含めない。どの型も持たなければ V01 |
 | `Type.fieldId` | 指定した型のフィールドにだけ束縛する。他の型の行では灰色になる |
 | `$title` | ツリーのタイトル列（`titleTemplate` の値、インデント、展開ボタン）。treeGrid では 1 つ必須（V04）で、最初の列に置く |
 | `$type` | 型の表示名 |
@@ -335,12 +335,12 @@ View の処理は、本体仕様のデータ検証（D 系）と実効値の計�
 
 | コード | 重大度 | 内容 |
 |---|---|---|
-| V01 | error | `columns` / `sort` / `rules.fields` / `panel.types` が存在しない型・フィールドを参照している（`sort` / `rules.fields` の `$expr:<id>` が同じ View の `columns` にない場合を含む） |
+| V01 | error | `columns` / `sort` / `rules.fields` / `panel.types` が存在しない型・フィールドを参照している（`sort` / `rules.fields` の `$expr:<id>` が同じ View の `columns` にない場合を含む）。`tree.types` / `filter.types` / `rules.types` / `crosstab.sourceType` の存在しない型も同じ |
 | V02 | error | 型を限定しない `field` が、型によって異なるフィールド型に束縛される。計算列の `expr` の結果型が、評価される型によって異なる場合も同じ |
 | V03 | error | 同じ `field` の列が重複している |
 | V04 | error | `treeGrid` に `$title` 列がない、または最初の列でない |
 | V05 | warning | `format` にフィールド型と合わないキーがある（無視する） |
-| V06 | error | `rules` / `filter` の式、計算列の `expr` の構文エラー・未知の参照・型不整合（本体仕様 S07 と同じ判定） |
+| V06 | error | `rules` / `filter` の式、計算列の `expr` の構文エラー・未知の参照・型不整合（本体仕様 S07 と同じ判定）。`labelExpr` の構文エラー・未知の `root.` の参照・型不整合も同じ（ノードを文脈とする参照は V15） |
 | V07 | error | `rules` の `id` が重複している |
 | V08 | error | `sort` / `filter` / `rules` / 計算列の `expr` が doc 型フィールドを参照している |
 | V09 | warning | `pinned` の列が非固定列より後ろにある（固定列を前に並べ替えて表示する） |
@@ -352,7 +352,24 @@ View の処理は、本体仕様のデータ検証（D 系）と実効値の計�
 | V15 | error | `labelExpr` がノードのフィールドや `parent.` を参照している |
 | V16 | error | View 定義または marks の JSON 構文エラー、またはメタスキーマ（`meta/view.v0.1.json`・`meta/marks.v0.1.json`）への違反。該当する View は開けない |
 
-V 系の `error` がある View は開けないが、ワークブック自体は他の View で開ける。
+V 系の `error` がある View は開けないが、ワークブック自体は他の View で開ける。warning（V05・V09・V11）では閉じない。V10 と V12 はワークブック全体の診断で、どの View も閉じない（V12 があっても既定の View は `views` の先頭のまま）。V16 がある View は意味検証（手順 2）を行わない。
+
+### 9.1 判定の詳細
+
+**式の対象の型。** `filter` の式は `filter.types`（省略時は View の型 = `tree.types`、省略時は全型）、`rules` の `when` は `rules.types`（省略時は View の型。crosstab では `sourceType` も含む）、計算列の `expr` は View の型（`panel.types.<TypeName>.columns` ではその型）を文脈として、型ごとに本体仕様 S07 と同じ検査を行う。
+
+- 型を明示した場合（`filter.types`・`rules.types`）は、どの型で誤りが出ても V06 とする。
+- 型を省略した場合は、式が参照するフィールド（`parent.` の参照先を含む）を 1 つでも持たない型を評価しない型として除き、その型での他の誤りも問わない。残った型の誤りを V06 とし、残る型がなければ未知の参照として V06（crosstab の計算列は V14）とする。`root.` の未知の参照は型によらないので除外の理由にならない。
+- doc 型フィールドの参照は V06 ではなく V08 とする。構文エラーは型ごとではなく 1 件だけ報告する。
+- 計算列の結果型は、評価される型のあいだで厳密に一致しなければならない（number と decimal も別の型として V02。`BLANK` だけの式になる型は除く）。
+
+**format（V05）。** 特殊列 `$title`・`$type`・`$outline`・`$id`・`$createdBy`・`$updatedBy` は string（意味を持つキーはない）、`$created`・`$updated` は datetime として判定する。`crosstab.format` は `value` のフィールド型で判定する。参照切れ（V01・V14）や V02 の列では判定しない。
+
+**marks（V11）。** `cells` のキーは、そのレコードの型のフィールド ID でなければならない（他の型にだけあるフィールドも V11）。
+
+**crosstab（V13）。** `key` は string・enum（`multiple` でないもの）・date、`value` は number・decimal のフィールドでなければならない（`fn` はいずれも number・decimal に適用できるので、`fn` と `value` の不一致は `value` の型の要件に帰着する）。`keys` の範囲指定は `key` が date または string のときに使え、`step: "day"` は `key` が date で `from` / `to` が `YYYY-MM-DD`、`month` / `quarter` / `year` は `from` / `to` が `YYYY-MM` で、`from` ≦ `to` でなければならない。値の配列では、enum の `key` は定義済みの列挙値、date の `key` は正しい日付でなければならない。
+
+**crosstab の列（V14）。** `columns` の `Type.fieldId` の型が `tree.types` にない場合、型を限定しない `fieldId` を `tree.types` のどの型も持たないがスキーマの他の型は持つ場合を V14 とする（スキーマのどの型にもなければ V01）。
 
 ## 10. 正規化
 
