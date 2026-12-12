@@ -31,7 +31,7 @@ import { checkExpressionIn, type ExprProblem } from "../expr/check.ts";
 import type { ExprType } from "../expr/functions.ts";
 import { parseExpression } from "../expr/parser.ts";
 import type { FieldDef, FieldType, SchemaModel, TypeDef } from "../schema/model.ts";
-import { isValidDate } from "../schema/values.ts";
+import { isValidDate } from "../datetime.ts";
 import { validateMarksJson, validateViewJson } from "../structure.ts";
 import { VIEW_DIAGNOSTIC_CODES as CODES, type MarksDef, type ViewColumn, type ViewDef, type ViewFormat } from "./model.ts";
 

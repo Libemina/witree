@@ -660,6 +660,110 @@ describe("S09：列挙と default", () => {
       expect(load("param-sheet", withDatetime("2026-09-16T10:00:00+09:00")).diagnostics).toEqual([]);
       expect(load("param-sheet", withDatetime("2026-09-16T10:00:00.5Z")).diagnostics).toEqual([]);
     });
+
+    describe("datetime の min / max は UTC に換算して比べる（§6.2）", () => {
+      const withRange = (range: Obj, value: unknown) => (s: Obj) => {
+        obj(typeDef(s, "Site")["fields"])["since"] = { type: "datetime", ...range, default: value };
+      };
+      const violationOf = (range: Obj, value: unknown): unknown => {
+        const { diagnostics } = load("param-sheet", withRange(range, value));
+        if (diagnostics.length === 0) return undefined;
+        expect(summary(diagnostics)).toEqual([["S09", "defaultInvalid", "Site", "since"]]);
+        return diagnostics[0]?.detail?.["violation"];
+      };
+
+      test("オフセットが違っても時刻で比べる（発生する）", () => {
+        // 2026-09-16T08:59:59+09:00 は 2026-09-15T23:59:59Z で、min（00:00Z）より前。
+        expect(violationOf({ min: "2026-09-16T00:00:00Z" }, "2026-09-16T08:59:59+09:00")).toBe("min");
+        // 2026-09-15T20:00:01-04:00 は 2026-09-16T00:00:01Z で、max（09:00+09:00 = 00:00Z）より後。
+        expect(violationOf({ max: "2026-09-16T09:00:00+09:00" }, "2026-09-15T20:00:01-04:00")).toBe("max");
+        // 文字列としては min より後ろだが、時刻としては前。
+        expect(violationOf({ min: "2026-09-16T01:00:00Z" }, "2026-09-16T09:59:59+09:00")).toBe("min");
+      });
+
+      test("境界と同じ時刻・範囲内の値（発生しない）", () => {
+        expect(violationOf({ min: "2026-09-16T00:00:00Z" }, "2026-09-16T09:00:00+09:00")).toBeUndefined();
+        expect(violationOf({ max: "2026-09-16T00:00:00Z" }, "2026-09-15T20:00:00.000-04:00")).toBeUndefined();
+        expect(violationOf({ min: "2026-09-16T00:00:00Z", max: "2026-09-16T00:00:00-00:00" }, "2026-09-16T00:00:00+00:00")).toBeUndefined();
+        // 文字列としては min より前だが、時刻としては後。
+        expect(violationOf({ min: "2026-09-16T01:00:00+09:00" }, "2026-09-16T00:00:00Z")).toBeUndefined();
+      });
+
+      test("小数秒とうるう秒", () => {
+        expect(violationOf({ max: "2026-09-16T00:00:00.5Z" }, "2026-09-16T00:00:00.50001Z")).toBe("max");
+        expect(violationOf({ max: "2026-09-16T00:00:00.5Z" }, "2026-09-16T00:00:00.500Z")).toBeUndefined();
+        expect(violationOf({ max: "2016-12-31T23:59:59.999Z" }, "2016-12-31T23:59:60Z")).toBe("max");
+        expect(violationOf({ min: "2017-01-01T00:00:00Z" }, "2016-12-31T23:59:60.5Z")).toBe("min");
+        expect(violationOf({ min: "2016-12-31T23:59:59Z", max: "2017-01-01T00:00:00Z" }, "2016-12-31T23:59:60Z")).toBeUndefined();
+      });
+    });
+  });
+
+  describe("min / max そのものの検査（§6.2）", () => {
+    const addField = (def: Obj) => (s: Obj) => {
+      obj(typeDef(s, "Site")["fields"])["since"] = def;
+    };
+
+    test.each([
+      ["datetime の min がオフセットなし", { type: "datetime", min: "2026-01-01T00:00:00" }, "min", "2026-01-01T00:00:00"],
+      ["datetime の max が date の形式", { type: "datetime", max: "2026-01-01" }, "max", "2026-01-01"],
+      ["datetime の min が存在しない時刻", { type: "datetime", min: "2026-01-01T24:00:00Z" }, "min", "2026-01-01T24:00:00Z"],
+      ["date の min が存在しない日付", { type: "date", min: "2026-02-29" }, "min", "2026-02-29"],
+      ["date の max が datetime の形式", { type: "date", max: "2026-01-01T00:00:00Z" }, "max", "2026-01-01T00:00:00Z"],
+    ])("%s は boundInvalid（発生する）", (_label, def, bound, value) => {
+      const d = expectOnly(load("param-sheet", addField(def)).diagnostics, "S09", "boundInvalid", { part: "schema.json", type: "Site", field: "since" });
+      expect(d.detail).toEqual({ reason: "boundInvalid", bound, value });
+    });
+
+    test("min と max の両方が保存形式でなければ min → max の順に 2 件", () => {
+      const { diagnostics } = load("param-sheet", addField({ type: "date", min: "x", max: "y" }));
+      expect(diagnostics.map((d) => d.detail)).toEqual([
+        { reason: "boundInvalid", bound: "min", value: "x" },
+        { reason: "boundInvalid", bound: "max", value: "y" },
+      ]);
+    });
+
+    test.each([
+      ["number", { type: "number", min: 10, max: 9 }, 10, 9],
+      ["decimal（桁を揃えて比べる）", { type: "decimal", scale: 2, min: "1.5", max: "1.49" }, "1.5", "1.49"],
+      ["date", { type: "date", min: "2026-12-31", max: "2026-01-01" }, "2026-12-31", "2026-01-01"],
+      ["datetime（UTC で比べる）", { type: "datetime", min: "2026-01-01T00:00:00Z", max: "2026-01-01T08:59:59+09:00" }, "2026-01-01T00:00:00Z", "2026-01-01T08:59:59+09:00"],
+    ])("%s の min > max は boundOrder（発生する）", (_label, def, min, max) => {
+      const d = expectOnly(load("param-sheet", addField(def)).diagnostics, "S09", "boundOrder", { part: "schema.json", type: "Site", field: "since" });
+      expect(d.detail).toEqual({ reason: "boundOrder", min, max });
+    });
+
+    test.each([
+      ["number（min = max）", { type: "number", min: 10, max: 10 }],
+      ["decimal（表記が違う同じ値）", { type: "decimal", scale: 2, min: "1.5", max: "1.50" }],
+      ["date", { type: "date", min: "2026-01-01", max: "2026-12-31" }],
+      ["datetime（文字列順は逆でも時刻は min < max）", { type: "datetime", min: "2026-01-01T09:00:00+09:00", max: "2026-01-01T00:00:01Z" }],
+      ["datetime（同じ時刻の別表記）", { type: "datetime", min: "2026-01-01T09:00:00+09:00", max: "2026-01-01T00:00:00Z" }],
+      ["datetime（うるう秒と小数秒）", { type: "datetime", min: "2016-12-31T23:59:60Z", max: "2016-12-31T23:59:60.0Z" }],
+      ["片方だけ", { type: "datetime", min: "2026-01-01T00:00:00Z" }],
+    ])("%s では発生しない", (_label, def) => {
+      expect(load("param-sheet", addField(def)).diagnostics).toEqual([]);
+    });
+
+    test("連鎖抑止：保存形式でない境界とは default を比べない", () => {
+      const { diagnostics } = load("param-sheet", addField({ type: "datetime", min: "nope", max: "2026-01-01T00:00:00Z", default: "1999-01-01T00:00:00Z" }));
+      expect(diagnostics.map((d) => d.detail?.["reason"])).toEqual(["boundInvalid"]);
+      const over = load("param-sheet", addField({ type: "datetime", min: "nope", max: "2026-01-01T00:00:00Z", default: "2027-01-01T00:00:00Z" }));
+      expect(over.diagnostics.map((d) => [d.detail?.["reason"], d.detail?.["violation"]])).toEqual([
+        ["boundInvalid", undefined],
+        ["defaultInvalid", "max"],
+      ]);
+    });
+
+    test("連鎖抑止：boundOrder のフィールドでは default の範囲を検査しない（形式は検査する）", () => {
+      const { diagnostics } = load("param-sheet", addField({ type: "number", min: 10, max: 0, default: 5 }));
+      expect(diagnostics.map((d) => d.detail?.["reason"])).toEqual(["boundOrder"]);
+      const badFormat = load("param-sheet", addField({ type: "date", min: "2026-12-31", max: "2026-01-01", default: "2026-13-01" }));
+      expect(badFormat.diagnostics.map((d) => [d.detail?.["reason"], d.detail?.["violation"]])).toEqual([
+        ["boundOrder", undefined],
+        ["defaultInvalid", "dateFormat"],
+      ]);
+    });
   });
 
   test("適合する default（閏日・空文字・deprecated の値・null）では発生しない", () => {

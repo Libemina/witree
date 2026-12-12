@@ -5,10 +5,14 @@
 //  - null は全型で適合（§7 の「明示的な空」）。required との組み合わせは D11 の領分とする。
 //  - string の `format`（hostname / ipv4 …）の受理と正規化は値の検証（L-07）に委ね、ここでは検査しない。
 //  - string の空文字は保存時に null へ正規化される（§7）ので適合とする。
-//  - datetime の `min` / `max` は UTC 換算が要る（オフセット付き同士の比較）ので検査しない。
 //  - enum の `deprecated: true` の値は「既存データ上の値としては有効」（§6.4）なので不適合にしない。
 //  - ref は UUIDv4（小文字）の形式だけを見て、参照先の存在は確認しない。
-import { compareDecimal, parseDecimal } from "../decimal.ts";
+//
+// `min` / `max` との比較は §6.2 の規則に従う（datetime は UTC に換算した時刻の順。datetime.ts）。
+// `min` / `max` そのものの問題（保存形式でない・min > max）は checkBounds で S09 として報告し、
+// default の検査では読めない境界を比べず、min > max のフィールドでは範囲を比べない（連鎖抑止）。
+import { compareInstants, isValidDate, parseDateTime, type DateTimeInstant } from "../datetime.ts";
+import { compareDecimal, parseDecimal, type Decimal } from "../decimal.ts";
 import { ucs2length } from "../meta-runtime.ts";
 import { compileRegex } from "../regex.ts";
 import type { EnumValue, FieldDef } from "./model.ts";
@@ -31,50 +35,83 @@ export type DefaultViolation =
   | "refFormat"
   | "docPath";
 
-const DATE = /^([0-9]{4})-([0-9]{2})-([0-9]{2})$/;
-const DATETIME = /^([0-9]{4})-([0-9]{2})-([0-9]{2})T([0-9]{2}):([0-9]{2}):([0-9]{2})(\.[0-9]+)?(Z|[+-]([0-9]{2}):([0-9]{2}))$/;
+/** `min` / `max` そのものの問題（S09、§6.2）。 */
+export type BoundProblem =
+  | { readonly reason: "boundInvalid"; readonly bound: "min" | "max"; readonly value: string }
+  | { readonly reason: "boundOrder"; readonly min: number | string; readonly max: number | string };
+
 const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
-/** 先発グレゴリオ暦の閏年（Date を使わない）。 */
-function isLeapYear(year: number): boolean {
-  return year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+/** 範囲の検査に使う、読めた境界と比較関数。読めない境界は undefined。 */
+interface Range<T> {
+  readonly min: T | undefined;
+  readonly max: T | undefined;
+  readonly compare: (a: T, b: T) => number;
 }
 
-function daysInMonth(year: number, month: number): number {
-  switch (month) {
-    case 2:
-      return isLeapYear(year) ? 29 : 28;
-    case 4:
-    case 6:
-    case 9:
-    case 11:
-      return 30;
-    default:
-      return 31;
+type RangedField = Extract<FieldDef, { type: "number" | "decimal" | "date" | "datetime" }>;
+
+function compareNumbers(a: number, b: number): number {
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
+function compareStrings(a: string, b: string): number {
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
+function rangeOf(field: RangedField): Range<number> | Range<Decimal> | Range<string> | Range<DateTimeInstant> {
+  switch (field.type) {
+    case "number":
+      return { min: field.min, max: field.max, compare: compareNumbers };
+    case "decimal": {
+      // decimal の min / max の形式はメタスキーマ（decimalString）で確認済み。万一読めない場合は検査しない。
+      const read = (s: string | undefined): Decimal | undefined => (s === undefined ? undefined : parseDecimal(s));
+      return { min: read(field.min), max: read(field.max), compare: compareDecimal };
+    }
+    case "date": {
+      // date はコードポイント順が日付順と一致する（§6.2）。
+      const read = (s: string | undefined): string | undefined => (s !== undefined && isValidDate(s) ? s : undefined);
+      return { min: read(field.min), max: read(field.max), compare: compareStrings };
+    }
+    case "datetime": {
+      const read = (s: string | undefined): DateTimeInstant | undefined => (s === undefined ? undefined : parseDateTime(s));
+      return { min: read(field.min), max: read(field.max), compare: compareInstants };
+    }
   }
 }
 
-/** `YYYY-MM-DD` の形式で、実在する日付か。 */
-export function isValidDate(text: string): boolean {
-  const m = DATE.exec(text);
-  if (m === null) return false;
-  const year = Number(m[1]);
-  const month = Number(m[2]);
-  const day = Number(m[3]);
-  return month >= 1 && month <= 12 && day >= 1 && day <= daysInMonth(year, month);
+function isRanged(field: FieldDef): field is RangedField {
+  return field.type === "number" || field.type === "decimal" || field.type === "date" || field.type === "datetime";
 }
 
-/** RFC 3339 でオフセット必須の形式か（§6.2）。日付の実在と時刻・オフセットの範囲は見るが、タイムゾーンの換算はしない。 */
-export function isValidDateTime(text: string): boolean {
-  const m = DATETIME.exec(text);
-  if (m === null) return false;
-  if (!isValidDate(`${m[1] ?? ""}-${m[2] ?? ""}-${m[3] ?? ""}`)) return false;
-  const hour = Number(m[4]);
-  const minute = Number(m[5]);
-  const second = Number(m[6]);
-  if (hour > 23 || minute > 59 || second > 60) return false; // 60 は閏秒
-  if (m[9] !== undefined && (Number(m[9]) > 23 || Number(m[10]) > 59)) return false;
-  return true;
+/**
+ * フィールドの `min` / `max` そのものを検査する（S09、§6.2）。
+ * date / datetime で保存形式でない境界は boundInvalid（min → max の順）、両方読めて min > max なら boundOrder。
+ */
+export function checkBounds(field: FieldDef): BoundProblem[] {
+  if (!isRanged(field)) return [];
+  const problems: BoundProblem[] = [];
+  const range = rangeOf(field) as Range<unknown>;
+  if (field.type === "date" || field.type === "datetime") {
+    if (field.min !== undefined && range.min === undefined) problems.push({ reason: "boundInvalid", bound: "min", value: field.min });
+    if (field.max !== undefined && range.max === undefined) problems.push({ reason: "boundInvalid", bound: "max", value: field.max });
+  }
+  // 読めた境界は元の値も必ずある（field.min / field.max の検査は型の絞り込みのため）。
+  if (field.min !== undefined && field.max !== undefined && range.min !== undefined && range.max !== undefined && range.compare(range.min, range.max) > 0) {
+    problems.push({ reason: "boundOrder", min: field.min, max: field.max });
+  }
+  return problems;
+}
+
+/**
+ * 値を `min` / `max` と比べる。読めない境界は比べない。min > max のフィールドは boundOrder で報告済みなので比べない（連鎖抑止）。
+ */
+function checkRange<T>(range: Range<T>, value: T): DefaultViolation | undefined {
+  const { min, max, compare } = range;
+  if (min !== undefined && max !== undefined && compare(min, max) > 0) return undefined;
+  if (min !== undefined && compare(value, min) < 0) return "min";
+  if (max !== undefined && compare(value, max) > 0) return "max";
+  return undefined;
 }
 
 function checkString(field: Extract<FieldDef, { type: "string" }>, value: string): DefaultViolation | undefined {
@@ -94,21 +131,14 @@ function checkString(field: Extract<FieldDef, { type: "string" }>, value: string
 function checkNumber(field: Extract<FieldDef, { type: "number" }>, value: number): DefaultViolation | undefined {
   if (!Number.isFinite(value)) return "jsonType";
   if (field.integer && !Number.isInteger(value)) return "integer";
-  if (field.min !== undefined && value < field.min) return "min";
-  if (field.max !== undefined && value > field.max) return "max";
-  return undefined;
+  return checkRange(rangeOf(field) as Range<number>, value);
 }
 
 function checkDecimal(field: Extract<FieldDef, { type: "decimal" }>, value: string): DefaultViolation | undefined {
   const decimal = parseDecimal(value);
   if (decimal === undefined) return "decimalFormat";
   if (decimal.scale > field.scale) return "scale";
-  // min / max の形式はメタスキーマ（decimalString）で確認済み。万一読めない場合は検査しない。
-  const min = field.min === undefined ? undefined : parseDecimal(field.min);
-  const max = field.max === undefined ? undefined : parseDecimal(field.max);
-  if (min !== undefined && compareDecimal(decimal, min) < 0) return "min";
-  if (max !== undefined && compareDecimal(decimal, max) > 0) return "max";
-  return undefined;
+  return checkRange(rangeOf(field) as Range<Decimal>, decimal);
 }
 
 function checkEnum(values: readonly EnumValue[] | undefined, value: unknown, multiple: boolean): DefaultViolation | undefined {
@@ -166,12 +196,13 @@ export function checkDefaultValue(field: FieldDef, value: unknown): DefaultViola
     case "date":
       if (typeof value !== "string") return "jsonType";
       if (!isValidDate(value)) return "dateFormat";
-      if (field.min !== undefined && value < field.min) return "min";
-      if (field.max !== undefined && value > field.max) return "max";
-      return undefined;
-    case "datetime":
+      return checkRange(rangeOf(field) as Range<string>, value);
+    case "datetime": {
       if (typeof value !== "string") return "jsonType";
-      return isValidDateTime(value) ? undefined : "datetimeFormat";
+      const instant = parseDateTime(value);
+      if (instant === undefined) return "datetimeFormat";
+      return checkRange(rangeOf(field) as Range<DateTimeInstant>, instant);
+    }
     case "enum":
       return checkEnum(field.values, value, field.multiple);
     case "ref":

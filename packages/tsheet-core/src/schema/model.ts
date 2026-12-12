@@ -233,6 +233,8 @@ export type SchemaDiagnosticReason =
   | "undefinedEnumRef"
   | "duplicateEnumValue"
   | "defaultInvalid"
+  | "boundInvalid"
+  | "boundOrder"
   | "uniqueFieldMissing"
   | "rollupWithInput"
   | "maxDepthWithoutRecursion"
