@@ -185,7 +185,7 @@ export interface SchemaModel {
   isSelfRecursive(type: TypeName): boolean;
 }
 
-/** 意味検証（本体仕様 §12.1）の診断コード。S07・S08 は式と依存グラフ（X-02・X-08）で扱う。 */
+/** 意味検証（本体仕様 §12.1）の診断コード。S08 は依存グラフ（X-08）で扱う。 */
 export const SCHEMA_DIAGNOSTIC_CODES = {
   /** 未定義の型への参照 */
   undefinedType: "S01",
@@ -199,6 +199,8 @@ export const SCHEMA_DIAGNOSTIC_CODES = {
   rollupResultType: "S05",
   /** 継承元が祖先として存在しえない、または型が異なる */
   inheritSource: "S06",
+  /** 式の構文エラー・未知の参照や関数・型の不整合（expr/check.ts） */
+  expression: "S07",
   /** `enumRef` の未定義、列挙値の重複、`default` の不適合 */
   enumOrDefault: "S09",
   /** `unique.fields` に存在しないフィールド */
