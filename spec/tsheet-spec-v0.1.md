@@ -467,6 +467,65 @@ string   = '"' { char | '""' } '"' ;          (* "" で " を表す *)
 
 `AND` / `OR` は、引数に `FALSE` / `TRUE` が 1 つでもあれば、ほかの引数が空でもその値を返す。`COALESCE` 以外の関数は、引数に空値があると空を返す。
 
+### 10.4 参照・演算子・関数の型
+
+エンジンは式を評価する前に、参照と型を静的に検査する（S07。View の式は V06）。
+
+**参照先のフィールドの型。** フィールドの値は次の型として扱う。
+
+| フィールド型 | 式での型 |
+|---|---|
+| `string` / `number` / `decimal` / `boolean` / `date` / `datetime` | 同じ型 |
+| `enum` / `ref`（単一） | string（enum は `value`、ref は参照先の `id`） |
+| `enum` / `ref`（`multiple`） | 複数値。`ISBLANK`・`COALESCE` の引数にだけ置ける（式全体の結果にもできない） |
+| `doc` | 参照できない（S07） |
+
+**参照の範囲。** `parent.fieldId` は、親になりうるコンテナがルートであればその `root.fields` から引く（例：最上位の型からの `parent.fiscalYear`）。§10.1 の「同じ型」は、`type` と `multiple` が同じことをいう（decimal の `scale`、string の `format`、enum の値集合の違いは問わない）。ルートノードを文脈とする式（`root.fields` の formula など）では、`parent.fieldId` と下表のノード関数を使えない。
+
+**文脈と結果型。** checks（§9.2）・rollup の `where`（§8.1）・View の `filter` と `rules` の式は、結果が boolean（または `BLANK`）でなければならない。formula（§8.3）の結果型とフィールドの型の適合は静的には検査せず、評価時に変換できなければ D10 とする。View の `labelExpr` など、ノードを文脈としない式では `root.fieldId` と、ノード関数以外の関数だけを使える。
+
+**演算子。** 下表の「数値」は number と decimal を表す（混ざれば §10.1 のとおり number になる）。`BLANK` はどの型の位置にも置ける。
+
+| 演算子 | 受け付ける型 | 結果 |
+|---|---|---|
+| `+` | 数値どうし、date + 数値、数値 + date | 数値、または date |
+| `-` | 数値どうし、date − 数値 | 数値、または date（date − date は不可。`DAYS` を使う） |
+| `*` `/` 単項 `-` | 数値どうし | 数値 |
+| `&` | 複数値以外のすべての型（文字列として連結する） | string |
+| `=` `<>` | 同じ型どうし（number と decimal は混ぜてよい） | boolean |
+| `<` `<=` `>` `>=` | 同上。ただし boolean を除く | boolean |
+
+datetime と数値の加減算は MVP では提供しない。date と datetime の混在比較は S07 とする（§10.2）。
+
+**関数。** 下表の「数値」は number または decimal、「same」は対象の引数の型を演算子と同じ規則でまとめた型（そろわなければ S07）を表す。引数の個数が合わない場合と、未知の関数は S07 とする。
+
+| 関数 | 引数 | 結果 |
+|---|---|---|
+| `IF(cond, then, else)` | boolean, 複数値以外, 複数値以外 | same（`then` と `else`） |
+| `AND(…)` / `OR(…)` | boolean を 1 個以上 | boolean |
+| `NOT(x)` | boolean | boolean |
+| `ISBLANK(x)` | 任意（複数値も可） | boolean |
+| `COALESCE(a, b, …)` | 任意を 2 個以上（複数値も可） | same |
+| `ROUND(x, n)` | 数値, 数値 | `x` と同じ |
+| `ABS(x)` | 数値 | `x` と同じ |
+| `MIN(…)` / `MAX(…)` | number・decimal・date・datetime を 1 個以上 | same |
+| `MOD(a, b)` | 数値, 数値 | same |
+| `LEN(s)` | string | number |
+| `LEFT(s, n)` / `RIGHT(s, n)` | string, 数値 | string |
+| `UPPER(s)` / `LOWER(s)` / `TRIM(s)` | string | string |
+| `REGEXMATCH(s, pattern)` | string, string | boolean |
+| `TODAY()` / `NOW()` | なし | date / datetime |
+| `DATE(y, m, d)` | 数値, 数値, 数値 | date |
+| `DAYS(end, start)` | date, date | number |
+| `FORMAT(x, pattern)` | date・datetime・string, string | string |
+| `FISCAL_YEAR(d)` / `FISCAL_QUARTER(d)` | date | number |
+| `CIDR_CONTAINS(cidr, ip)` | string, string | boolean |
+| `IS_IPV4(s)` / `IS_IPV6(s)` | string | boolean |
+| `ID()` / `OUTLINE()` | なし（ノード関数） | string |
+| `DEPTH()` | なし（ノード関数） | number |
+| `CREATED()` / `UPDATED()` | なし（ノード関数） | datetime |
+| `CREATED_BY()` / `UPDATED_BY()` | なし（ノード関数） | string |
+
 ## 11. データレコード（JSONL）
 
 `data.jsonl` の 1 行が 1 ノードを表す。

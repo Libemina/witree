@@ -164,7 +164,7 @@ MVP は **全体再計算＋メモ化** とする。`apply` のたびに、依�
 
 ## 9. 式 API と入力ガード
 
-`parseExpr` は構文・参照・型を検証して `ExprInfo`（結果型、参照するフィールド、使用関数）を返す。rules・checks・filter・formula・View の計算列（`purpose: "column"`）を UI で編集するときの即時検証に使う。`evaluate` は任意のノードを文脈に式を評価し、数式バーのプレビューや検証ルールの試験に使う。
+`parseExpr` は構文・参照・型（本体仕様 §10.4）を検証して `ExprInfo`（結果型、参照するフィールド、使用関数）を返す。`resultType` は `number`・`decimal`・`string`・`boolean`・`date`・`datetime`・`blank`（`BLANK` だけの式）のいずれかで、参照と関数は重複を除きコードポイント順に並べる。rules・checks・filter・formula・View の計算列（`purpose: "column"`）を UI で編集するときの即時検証に使う。`evaluate` は任意のノードを文脈に式を評価し、数式バーのプレビューや検証ルールの試験に使う。
 
 式は副作用も I/O も持たない宣言的な言語であり、外部へのアクセス経路はない。したがってリスクは **サービス拒否（過大な計算）** に限られる。エンジンは、UI から渡された式にも、ファイルから読み込んだ式（他者が作ったワークブック）にも、同じ制限を課す。
 
