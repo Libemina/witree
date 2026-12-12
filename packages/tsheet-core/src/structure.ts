@@ -31,7 +31,8 @@ export type MetaPartKind = "workbook" | "schema" | "record" | "view" | "marks";
 export type StructureErrorReason =
   | "json" // JSON として解釈できない
   | "empty-line" // data.jsonl の空行
-  | "schema"; // メタスキーマへの違反（`keyword`・`instancePath` などを併せて持つ）
+  | "schema" // メタスキーマへの違反（`keyword`・`instancePath` などを併せて持つ）
+  | "missing"; // パートが存在しない（読み込み L-05 が報告する。workbook.json は D24、スキーマは S14）
 
 /** パートの種類ごとの診断コード（冒頭の注）。 */
 export const STRUCTURE_DIAGNOSTIC_CODES: Readonly<Record<MetaPartKind, string>> = {
@@ -68,7 +69,8 @@ const VALIDATORS: Readonly<Record<MetaPartKind, MetaValidator>> = {
 
 const BOM = "﻿";
 
-function stripBom(text: string): string {
+/** 先頭の BOM を 1 つ除く（本体仕様 §2.2 規則 1）。 */
+export function stripBom(text: string): string {
   return text.startsWith(BOM) ? text.slice(1) : text;
 }
 
