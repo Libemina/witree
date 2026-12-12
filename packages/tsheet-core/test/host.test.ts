@@ -124,6 +124,42 @@ describe("encodeUtf8", () => {
   });
 });
 
+// 本体仕様 §11.1 規則 3 とエンジン API 仕様 §4：data.jsonl では孤立サロゲートを小文字の \udXXX で書き出し、
+// それ以外の非 ASCII 文字はエスケープしない。書き出した行は UTF-8 にしても U+FFFD の置換が起きない。
+describe("孤立サロゲートの書き出しとハッシュの規則（#130）", () => {
+  const ascii = (s: string): number[] => Array.from({ length: s.length }, (_, i) => s.charCodeAt(i));
+
+  test("JSON.stringify は孤立サロゲートを小文字 16 進 4 桁のエスケープで書き出す", () => {
+    expect(JSON.stringify("\ud83d")).toBe('"\\ud83d"');
+    expect(JSON.stringify("\uDC00")).toBe('"\\udc00"');
+    expect(JSON.stringify("a\udbffb")).toBe('"a\\udbffb"');
+    expect(JSON.stringify("\udc00\ud83d")).toBe('"\\udc00\\ud83d"'); // 順序が逆のペアはペアではない
+  });
+
+  test("対になったサロゲートと非 ASCII 文字はエスケープしない", () => {
+    expect(JSON.stringify("😀")).toBe('"😀"');
+    expect(JSON.stringify("あ")).toBe('"あ"');
+    expect(JSON.stringify("😀")).toBe('"😀"');
+  });
+
+  test("エスケープは往復しても値が変わらない", () => {
+    for (const v of ["\ud83d", "x\udc00y", "\udc00\ud83d", "😀\ud83d"]) {
+      expect(JSON.parse(JSON.stringify(v))).toBe(v);
+    }
+  });
+
+  test("書き出した行を UTF-8 にしても置換は起きない", () => {
+    const line = JSON.stringify({ values: { note: "a\ud83db" } });
+    expect(line).toBe('{"values":{"note":"a\\ud83db"}}');
+    expect(bytes(encodeUtf8(line))).toEqual(ascii(line));
+    expect(bytes(encodeUtf8(line))).not.toContain(0xef);
+  });
+
+  test("JSON でないパート（doc の本文など）の孤立サロゲートは U+FFFD になる", () => {
+    expect(bytes(encodeUtf8("# 見出し\ud83d\n"))).toEqual(bytes(encodeUtf8("# 見出し�\n")));
+  });
+});
+
 describe("isUuidV4", () => {
   const good = ["413a04d8-4dd6-48d6-8291-37623d5745a3", "00000000-0000-4000-8000-000000000000", "ffffffff-ffff-4fff-bfff-ffffffffffff"];
 

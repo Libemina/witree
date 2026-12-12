@@ -251,6 +251,8 @@ Office の「保存時にファイルのプロパティから個人情報を削�
 | `ref` | 参照先レコードの `id`。`multiple` の場合は配列（id 昇順に正規化） | `target`（必須）, `multiple`, `onDelete` |
 | `doc` | ワークブックルートからの相対パス（例 `"docs/<id>/notes.md"`） | なし |
 
+`string` の値は Unicode の文字列でなければならない。対になっていないサロゲート（孤立サロゲート）を含む値は D10 とする。値は書き換えずに保持し、保存時はエスケープで書き出す（§11.1）。
+
 `unit` は表示と式の型推論の補助であり、単位換算は行わない。金額など誤差が許されない値には `decimal` を使う。
 
 ### 6.3 string の format
@@ -569,7 +571,7 @@ datetime と数値の加減算は MVP では提供しない。date と datetime 
 
 1. 文字コードは UTF-8（BOM なし）、改行は LF とする。1 行に 1 レコードを書き、ファイル末尾にも改行を置く。
 2. レコードのキーは `id`, `type`, `parent`, `order`, `created`, `updated`, `createdBy`, `updatedBy`, `values` の順に並べる（存在するものだけ）。`values` 内のキーはコードポイント順に並べる。`values` が空でも `{}` を出力する。
-3. JSON には空白を入れない。非 ASCII 文字はエスケープせずにそのまま出力する。
+3. JSON には空白を入れない。非 ASCII 文字はエスケープせずにそのまま出力する。ただし、対になっていないサロゲート（孤立サロゲート。`"\ud83d"` のようなエスケープで JSON に現れうる）は UTF-8 で表せないため、唯一の例外として `\u` と小文字 16 進 4 桁のエスケープ（例 `\ud83d`）で出力する。これは ECMAScript（ES2019 以降）の `JSON.stringify` の出力と同じである。値は読み込みから保存まで失われずに往復し、書き出す行は UTF-8 として常に正しい。孤立サロゲートを含む `string` の値は D10 とする（§6.2）。対になったサロゲート（U+10000 以上の文字）は通常の非 ASCII 文字としてそのまま出力する。
 4. 行は `id` のコードポイント昇順に並べる。
 5. rollup と formula の計算結果、および継承による実効値は書き出さない（`whenNoSource: "input"` の入力値は書き出す）。
 6. 値は §6 の保存形式に正規化する（decimal の桁数、format ごとの表記、enum・ref の配列順、空文字から `null` への変換）。
@@ -639,7 +641,7 @@ datetime と数値の加減算は MVP では提供しない。date と datetime 
 | D07 | error | `cardinality: "one"` の子が 2 件以上ある |
 | D08 | error | `required` の子が存在しない |
 | D09 | error | `maxDepth` を超えている |
-| D10 | error | 値の型・format・制約（pattern、min/max など）に違反している |
+| D10 | error | 値の型・format・制約（pattern、min/max など）に違反している。`string` の値が孤立サロゲートを含む（§6.2） |
 | D11 | error | `required` のフィールドの実効値が空である |
 | D12 | error | `unique` に違反している |
 | D13 | 定義による | `checks` に違反している |
