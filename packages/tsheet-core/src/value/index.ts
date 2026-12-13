@@ -1,3 +1,4 @@
 export { hasLoneSurrogate, normalizeValue, normalizeValues, type NormalizeResult, type NormalizeValuesResult, type ValueViolation, type ValueViolationEntry } from "./normalize.ts";
 export { checkValues, validateStoredValues, VALUE_DIAGNOSTIC_CODE, type ValueRecord, type ValueSource } from "./validate.ts";
 export { checkDocPath, DOC_DIAGNOSTIC_CODE, validateDocPaths, type DocPathViolation } from "./doc.ts";
+export { normalizeFormat, type FormatResult, type FormatViolation } from "./format.ts";

@@ -1,6 +1,6 @@
 // X-05：IPv4・IPv6・CIDR の解析（本体仕様 §6.3・§10.3）。
 import { describe, expect, test } from "vitest";
-import { cidrContains, parseCidr, parseIp, parseIpv4, parseIpv6 } from "../src/net.ts";
+import { cidrContains, formatIpv4, formatIpv6, parseCidr, parseIp, parseIpv4, parseIpv6 } from "../src/net.ts";
 
 describe("IPv4", () => {
   test.each([
@@ -86,5 +86,39 @@ describe("CIDR", () => {
     expect(cidrContains("::/0", "1.2.3.4")).toBe(false);
     expect(cidrContains("bad", "1.2.3.4")).toBeUndefined();
     expect(cidrContains("10.0.0.0/8", "bad")).toBeUndefined();
+  });
+});
+
+describe("formatIpv4", () => {
+  test.each([
+    [0n, "0.0.0.0"],
+    [0xffffffffn, "255.255.255.255"],
+    [0x0a010001n, "10.1.0.1"],
+  ])("%s → %s", (value, text) => {
+    expect(formatIpv4(value)).toBe(text);
+  });
+});
+
+describe("formatIpv6（RFC 5952）", () => {
+  test.each([
+    ["::", "::"],
+    ["::1", "::1"],
+    ["1::", "1::"],
+    ["2001:DB8:0:0:0:0:0:1", "2001:db8::1"],
+    ["2001:db8:0:1:1:1:1:1", "2001:db8:0:1:1:1:1:1"], // 0 が 1 グループだけなら圧縮しない
+    ["2001:0:0:1:0:0:0:1", "2001:0:0:1::1"], // 最長の並び
+    ["2001:db8:0:0:1:0:0:1", "2001:db8::1:0:0:1"], // 同じ長さなら先頭側
+    ["0:1:0:1:0:1:0:1", "0:1:0:1:0:1:0:1"],
+    ["1:0:0:2:0:0:0:0", "1:0:0:2::"],
+    ["ffff:ffff:ffff:ffff:ffff:ffff:ffff:ffff", "ffff:ffff:ffff:ffff:ffff:ffff:ffff:ffff"],
+    ["::ffff:192.0.2.1", "::ffff:192.0.2.1"], // IPv4 射影は混在表記
+    ["::ffff:0:0", "::ffff:0.0.0.0"],
+    ["::192.0.2.1", "::c000:201"], // IPv4 互換（廃止）は 16 進
+    ["::1:ffff:c000:201", "::1:ffff:c000:201"],
+  ])("%s → %s", (text, expected) => {
+    const value = parseIpv6(text);
+    if (value === undefined) throw new Error(text);
+    expect(formatIpv6(value)).toBe(expected);
+    expect(parseIpv6(expected)).toBe(value);
   });
 });
