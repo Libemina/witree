@@ -66,6 +66,13 @@ export interface ExprCheckResult {
   readonly problems: readonly ExprProblem[];
   /** 解決できた参照（誤りがあっても返す。構文エラーでは空）。依存グラフ（S08、schema/deps.ts）が使う。 */
   readonly references: ExprInfo["references"];
+  /** 構文木。誤りがなければある（評価器 eval/expr-eval.ts が使う）。 */
+  readonly ast?: ExprNode;
+  /**
+   * 関数呼び出しごとの静的な結果型。誤りがなければある。IF・COALESCE で number と decimal が混ざる場合に
+   * 評価器が結果を number にそろえるために使う。
+   */
+  readonly callTypes?: ReadonlyMap<CallNode, ExprType>;
 }
 
 /** S07 の診断コード。 */
@@ -138,6 +145,8 @@ class Checker {
   private readonly parent = new Set<FieldId>();
   private readonly root = new Set<FieldId>();
   private readonly functions = new Set<string>();
+  /** 誤りの無い関数呼び出しの結果型。 */
+  readonly callTypes = new Map<CallNode, ExprType>();
 
   private readonly schema: SchemaModel;
   /** ノードを文脈とする場合のコンテナ。undefined はノードなし（labelExpr・"none"）。 */
@@ -183,8 +192,11 @@ class Checker {
       }
       case "binary":
         return this.binary(node);
-      case "call":
-        return this.call(node);
+      case "call": {
+        const t = this.call(node);
+        if (t !== "error") this.callTypes.set(node, t);
+        return t;
+      }
     }
   }
 
@@ -438,7 +450,7 @@ export function checkExpressionIn(schema: SchemaModel, text: string, ctx: ExprCo
     });
   }
   if (checker.problems.length > 0 || t === "error") return { problems: checker.problems, references: checker.references() };
-  return { info: checker.info(t), problems: [], references: checker.references() };
+  return { info: checker.info(t), problems: [], references: checker.references(), ast: parsed.ast, callTypes: checker.callTypes };
 }
 
 /**
