@@ -79,7 +79,43 @@ function exampleSiblings(): { name: string; parent: string | null; siblings: Sib
   return out;
 }
 
+/**
+ * 本体仕様 §11「order の扱い」の推奨構造に合うか（テスト用の独立した判定）。
+ * 整数部の桁数は先頭の文字で決まり（a..z → 2..27、Z..A → 2..27）、小数部は空か、末尾が 0 でない。
+ */
+function isRecommendedOrder(order: string): boolean {
+  if (!ORDER_PATTERN.test(order)) return false;
+  const head = order.charCodeAt(0);
+  let intLength: number;
+  if (head >= 0x61 && head <= 0x7a) intLength = head - 0x61 + 2;
+  else if (head >= 0x41 && head <= 0x5a) intLength = 0x5a - head + 2;
+  else return false;
+  if (order.length < intLength) return false;
+  return order.length === intLength || !order.endsWith("0");
+}
+
 // =====================================================================================================
+
+describe("推奨構造の判定（テスト用の isRecommendedOrder）", () => {
+  test.each(["a0", "a9", "aA", "aB", "az", "b00", "Zz", "Z0", "Yzz", "a0V", "a0V1", `A${"0".repeat(26)}`])("推奨構造に合う：%j", (order) => {
+    expect(isRecommendedOrder(order)).toBe(true);
+  });
+
+  test.each(["a00", "a10", "a0V0", "a", "b0", "5", "0a", "Z", "Yz", ""])("推奨構造に合わない：%j", (order) => {
+    expect(isRecommendedOrder(order)).toBe(false);
+  });
+
+  test("orderBetween が推奨構造の入力から生成する値は推奨構造に合う", () => {
+    const next = xorshift32(SEED);
+    const keys = [orderBetween(null, null)];
+    for (let step = 0; step < 300; step++) {
+      const i = pick(next, keys.length + 1);
+      const mid = orderBetween(keys[i - 1] ?? null, keys[i] ?? null);
+      expect(isRecommendedOrder(mid), `step=${step} mid=${mid}`).toBe(true);
+      keys.splice(i, 0, mid);
+    }
+  });
+});
 
 describe("orderBetween：代表的な出力", () => {
   test.each([
@@ -206,6 +242,14 @@ describe("orderBetween：サンプルのワークブック", () => {
     expect(new Set(groups.map((g) => g.name))).toEqual(new Set(["budget", "param-sheet", "wbs"]));
     expect(groups.length).toBeGreaterThan(0);
   });
+
+  test.each(groups.map((g) => [g.name, g.parent, g.siblings] as const))(
+    "%s（親 %s）：order がすべて推奨構造（本体仕様 §11）に合う",
+    (name, parent, siblings) => {
+      const bad = siblings.filter((s) => !isRecommendedOrder(s.order)).map((s) => `${s.id}=${s.order}`);
+      expect(bad, `${name} parent=${String(parent)}`).toEqual([]);
+    },
+  );
 
   test.each(groups.map((g) => [g.name, g.parent, g.siblings] as const))(
     "%s（親 %s）：隣接ペアの間と両端に挿入できる",
