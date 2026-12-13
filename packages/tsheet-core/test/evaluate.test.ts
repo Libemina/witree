@@ -98,8 +98,8 @@ describe("evaluateExpression：評価", () => {
     expect(r.ok && r.value).toEqual({ value: "Tokyo", type: "string" });
   });
 
-  test("rollup / formula は X-09・X-11 までは空", () => {
-    expect(evaluateExpression(input, "ISBLANK(deviceCount)", { node: "s1" })).toMatchObject({ ok: true, value: { value: true } });
+  test("rollup は集計結果を参照し、formula は X-11 までは空", () => {
+    expect(evaluateExpression(input, "deviceCount", { node: "s1" })).toMatchObject({ ok: true, value: { value: 1 } });
     expect(evaluateExpression(input, "ISBLANK(fqdn)", { node: "d1" })).toMatchObject({ ok: true, value: { value: true } });
   });
 

@@ -287,16 +287,16 @@ describe("inherit：データの構造が壊れている場合", () => {
 });
 
 describe("評価器の骨格", () => {
-  test("rollup のフィールドを継承する場合は unsupported を引き継ぐ（X-09 まで）", () => {
+  test("rollup のフィールドを継承すると、集計結果を継承する", () => {
     const ev = siteTree();
-    expect(ev.effective("sys", "deviceCount")).toEqual({ value: null, source: "empty", unsupported: "rollup" });
+    expect(ev.effective("sys", "deviceCount")).toEqual({ value: 1, source: "inherited", from: "site" });
   });
 
-  test("rollup と formula のフィールドは unsupported を返す（X-09・X-11 まで）", () => {
+  test("rollup は集計結果を返し、formula は unsupported を返す（X-11 まで）", () => {
     const ev = siteTree({ device: { hostname: "h" } });
-    expect(ev.effective("site", "deviceCount")?.unsupported).toBe("rollup");
+    expect(ev.effective("site", "deviceCount")).toEqual({ value: 1, source: "rollup" });
     expect(ev.effective("dev", "fqdn")?.unsupported).toBe("formula");
-    expect(ev.param("total")?.unsupported).toBe("rollup");
+    expect(ev.param("total")).toEqual({ value: 1, source: "rollup" });
   });
 
   test("計算フィールドでないフィールドは保存値か empty", () => {
