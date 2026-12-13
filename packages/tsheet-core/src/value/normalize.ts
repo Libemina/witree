@@ -8,7 +8,9 @@
 //  - null はどの型でも適合（§7 の「明示的な空」。空かどうかの検査は D11 の領分）。
 //
 // 型ごとの規則：
-//  - string：`""` → null。孤立サロゲートを含む値は D10（値は書き換えない）。format・pattern・長さは L-07。
+//  - string：`""` → null。孤立サロゲートを含む値は D10（値は書き換えない）。format（§6.3）に従って正規化し（value/format.ts）、
+//    受理できなければ入力のまま D10。minLength・maxLength・pattern は **正規化した後の値** で検査する（保存値を読み直しても
+//    同じ結果になる）。長さはコードポイント数、pattern は全体一致（§10.2）で、正規表現の制約に違反する pattern（S15）は検査しない。
 //  - number：`-0` → 0。NaN・±Infinity は JSON で表せないので文字列（"NaN" など）で保持して D10。
 //  - decimal：`scale` 桁に揃える。超過桁が 0 だけなら削り、0 以外の超過桁は丸めずに D10。
 //  - date / datetime：形式と実在を検査するだけで書き換えない（datetime の `-00:00` もそのまま）。
@@ -22,7 +24,10 @@ import { compareCodePoints } from "../compare.ts";
 import { isValidDate, parseDateTime } from "../datetime.ts";
 import { formatDecimal, parseDecimal } from "../decimal.ts";
 import { isUuidV4 } from "../host/uuid.ts";
+import { ucs2length } from "../meta-runtime.ts";
+import { compileRegex } from "../regex.ts";
 import type { FieldDef, TypeDef } from "../schema/model.ts";
+import { normalizeFormat } from "./format.ts";
 import { checkRange, rangeOf } from "./range.ts";
 
 /** 値の違反の種類（D10 の `detail.reason`）。 */
@@ -39,7 +44,12 @@ export type ValueViolation =
   | "enumValue"
   | "duplicate"
   | "refFormat"
-  | "loneSurrogate";
+  | "loneSurrogate"
+  | "format"
+  | "cidrHostBits"
+  | "minLength"
+  | "maxLength"
+  | "pattern";
 
 /** 正規化の結果。`ok: false` のときの `value` は保持すべき値（正規化できなければ入力のまま）。 */
 export type NormalizeResult =
@@ -71,11 +81,30 @@ export function hasLoneSurrogate(text: string): boolean {
   return false;
 }
 
-function normalizeString(value: unknown): NormalizeResult {
+/** 正規化した string の値を minLength・maxLength・pattern で検査する。 */
+function checkStringConstraints(field: Extract<FieldDef, { type: "string" }>, value: string): ValueViolation | undefined {
+  const length = ucs2length(value);
+  if (field.minLength !== undefined && length < field.minLength) return "minLength";
+  if (field.maxLength !== undefined && length > field.maxLength) return "maxLength";
+  if (field.pattern !== undefined) {
+    const re = compileRegex(field.pattern, field.patternFlags ?? "", "full");
+    if (re !== undefined && !re.test(value)) return "pattern";
+  }
+  return undefined;
+}
+
+function normalizeString(field: Extract<FieldDef, { type: "string" }>, value: unknown): NormalizeResult {
   if (typeof value !== "string") return ng(value, "jsonType");
   if (value === "") return ok(null);
   if (hasLoneSurrogate(value)) return ng(value, "loneSurrogate");
-  return ok(value);
+  let normalized = value;
+  if (field.format !== undefined) {
+    const formatted = normalizeFormat(field.format, value);
+    if (!formatted.ok) return ng(value, formatted.violation);
+    normalized = formatted.value;
+  }
+  const violation = checkStringConstraints(field, normalized);
+  return violation === undefined ? ok(normalized) : ng(normalized, violation);
 }
 
 function normalizeNumber(field: Extract<FieldDef, { type: "number" }>, value: unknown): NormalizeResult {
@@ -177,7 +206,7 @@ export function normalizeValue(field: FieldDef, value: unknown): NormalizeResult
   if (value === null) return ok(null);
   switch (field.type) {
     case "string":
-      return normalizeString(value);
+      return normalizeString(field, value);
     case "number":
       return normalizeNumber(field, value);
     case "decimal":

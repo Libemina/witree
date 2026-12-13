@@ -1,6 +1,6 @@
 // IPv4・IPv6・CIDR の解析（本体仕様 §6.3 の format と §10.3 のネットワーク関数）。
 //
-// 受理する範囲は §6.3 の format と同じにする（L-07 の format の検証もこのモジュールを使う想定）。
+// 受理する範囲は §6.3 の format と同じにする（format の検証 value/format.ts もこのモジュールを使う）。
 //  - IPv4：ドット 10 進表記。各部は 1〜3 桁の 0〜255 で、先頭のゼロを許す（10 進として読む。8 進ではない）。
 //  - IPv6：RFC 4291 のテキスト表記。16 進 1〜4 桁の 8 グループ、`::` による 1 グループ以上の省略（1 回まで）、
 //    末尾 2 グループの代わりに IPv4 のドット 10 進表記を書く形。大文字小文字を問わない。ゾーン ID（`%eth0`）は不可。
@@ -80,6 +80,38 @@ export function parseIpv6(text: string): bigint | undefined {
   let value = 0n;
   for (const g of groups) value = (value << 16n) | BigInt(g);
   return value;
+}
+
+/** 32 ビットの整数を IPv4 のドット 10 進表記（先頭のゼロなし）にする。 */
+export function formatIpv4(value: bigint): string {
+  return [24n, 16n, 8n, 0n].map((shift) => String((value >> shift) & 0xffn)).join(".");
+}
+
+/**
+ * 128 ビットの整数を RFC 5952 の表記にする（§6.3 の ipv6 の正規化）。
+ *  - 16 進は小文字で、各グループの先頭のゼロを除く。
+ *  - 2 グループ以上続く 0 のうち最も長い並びを `::` にする。同じ長さなら先頭側（§4.2.3）。1 グループだけの 0 は `::` にしない（§4.2.2）。
+ *  - IPv4 射影アドレス（`::ffff:0:0/96`）だけは末尾 32 ビットをドット 10 進で書く（§5）。
+ */
+export function formatIpv6(value: bigint): string {
+  if (value >> 32n === 0xffffn) return `::ffff:${formatIpv4(value & 0xffffffffn)}`;
+  const groups: number[] = [];
+  for (let shift = 112n; shift >= 0n; shift -= 16n) groups.push(Number((value >> shift) & 0xffffn));
+  let bestStart = -1;
+  let bestLength = 1; // 2 グループ以上だけを圧縮する
+  for (let i = 0; i < 8; ) {
+    if (groups[i] !== 0) {
+      i++;
+      continue;
+    }
+    let j = i;
+    while (j < 8 && groups[j] === 0) j++;
+    if (j - i > bestLength) [bestStart, bestLength] = [i, j - i];
+    i = j;
+  }
+  const hex = (gs: readonly number[]): string => gs.map((g) => g.toString(16)).join(":");
+  if (bestStart < 0) return hex(groups);
+  return `${hex(groups.slice(0, bestStart))}::${hex(groups.slice(bestStart + bestLength))}`;
 }
 
 /** IPv4 か IPv6 のアドレスを読む。 */

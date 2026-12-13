@@ -612,6 +612,8 @@ describe("S09：列挙と default", () => {
       ["number の max 超過", "param-sheet", (s) => void (fieldDef(s, "Vlan", "vlanId")["default"] = 5000), "Vlan", "max"],
       ["number に文字列", "param-sheet", (s) => void (fieldDef(s, "Vlan", "vlanId")["default"] = "1"), "Vlan", "jsonType"],
       ["pattern 不一致", "param-sheet", (s) => void (fieldDef(s, "Site", "code")["default"] = "abc"), "Site", "pattern"],
+      ["format 違反", "param-sheet", (s) => void (fieldDef(s, "Device", "mgmtIp")["default"] = "999.1.1.1"), "Device", "format"],
+      ["cidr のホスト部", "param-sheet", (s) => void (fieldDef(s, "Site", "mgmtSubnet")["default"] = "10.0.0.1/8"), "Site", "cidrHostBits"],
       ["maxLength 超過", "param-sheet", (s) => void (fieldDef(s, "Vlan", "name")["default"] = "x".repeat(33)), "Vlan", "maxLength"],
       ["enum 外の値", "param-sheet", (s) => void (fieldDef(s, "Interface", "mode")["default"] = "nope"), "Interface", "enumValue"],
       ["boolean に文字列", "param-sheet", (s) => void (fieldDef(s, "Interface", "enabled")["default"] = "yes"), "Interface", "jsonType"],
@@ -646,6 +648,12 @@ describe("S09：列挙と default", () => {
       const withDefault = (value: unknown) => (s: Obj) => void (fieldDef(s, "Entry", "amount")["default"] = value);
       expect(load("budget", withDefault("100.00")).diagnostics).toEqual([]);
       expect(load("budget", withDefault("100.01")).diagnostics[0]?.detail?.["violation"]).toBe("scale");
+    });
+
+    test("format に合う値は正規化できるので適合する", () => {
+      const withDefault = (value: unknown) => (s: Obj) => void (fieldDef(s, "Device", "mgmtIp")["default"] = value);
+      expect(load("param-sheet", withDefault("010.000.000.001")).diagnostics).toEqual([]);
+      expect(load("param-sheet", withDefault("10.0.0")).diagnostics[0]?.detail?.["violation"]).toBe("format");
     });
 
     test("string の孤立サロゲートは不適合", () => {

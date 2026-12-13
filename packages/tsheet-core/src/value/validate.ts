@@ -23,6 +23,11 @@ const MESSAGES: Record<ValueViolation, string> = {
   duplicate: "配列に同じ値が重複しています",
   refFormat: "ref の値が UUIDv4（小文字）の形式ではありません",
   loneSurrogate: "対になっていないサロゲートを含んでいます",
+  format: "format の形式に合っていません",
+  cidrHostBits: "CIDR のホスト部が 0 ではありません（ネットワークアドレスで書いてください）",
+  minLength: "文字数が minLength より少なくなっています",
+  maxLength: "文字数が maxLength を超えています",
+  pattern: "pattern に一致しません",
 };
 
 /** 値の検査の対象。 */
