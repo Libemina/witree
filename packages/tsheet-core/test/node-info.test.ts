@@ -61,4 +61,11 @@ describe("createNodeTree", () => {
     expect(t.outline("p")).toBe("1");
     expect(t.outline("q")).toBe("2");
   });
+
+  test("children は同じ親の子を (order, id) の順に並べる（入力の順によらない）", () => {
+    const t = createNodeTree(createInstance([n("c", "p", "b"), n("b", "p", "a"), n("a", "p", "b"), n("p", null), n("z", null, "0")]));
+    expect(t.children("p").map((x) => x.id)).toEqual(["b", "a", "c"]);
+    expect(t.children(null).map((x) => x.id)).toEqual(["p", "z"]);
+    expect(t.children("none")).toEqual([]);
+  });
 });

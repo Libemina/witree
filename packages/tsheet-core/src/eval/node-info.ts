@@ -2,6 +2,7 @@
 //
 //  - DEPTH はルート直下を 1 とする深さ。
 //  - OUTLINE は "1.2.3" 形式の階層番号。同じ親の下の兄弟を、型を問わず (order, id) の順（§11「order の扱い」）に数える。
+//  - children は同じ親の下の子を (order, id) の順に並べたもの（rollup の集計順、eval/rollup.ts）。
 //  - 親が見つからない（D04）か、親をたどって循環する（D05）ノードは、ルートからの位置が決まらないので空（null）。
 // 兄弟の整列と各ノードの結果はメモ化する。インスタンスを変えたら作り直す。
 import type { NodeId } from "../api.ts";
@@ -13,21 +14,32 @@ export interface NodeTree {
   depth(id: NodeId): number | null;
   /** 階層番号。位置が決まらなければ null。 */
   outline(id: NodeId): string | null;
+  /** 親が `parent`（ルート直下は null）の子を、型を問わず (order, id) の順に並べたもの。 */
+  children(parent: NodeId | null): readonly InstanceNode[];
 }
 
 export function createNodeTree(instance: Instance): NodeTree {
-  const sortedChildren = new Map<NodeId | null, ReadonlyMap<NodeId, number>>();
+  const sorted = new Map<NodeId | null, readonly InstanceNode[]>();
+  const positions = new Map<NodeId | null, ReadonlyMap<NodeId, number>>();
+
+  function childrenOf(parent: NodeId | null): readonly InstanceNode[] {
+    let list = sorted.get(parent);
+    if (list === undefined) {
+      list = [...instance.children(parent)].sort(
+        (a, b) => compareCodePoints(a.order ?? "", b.order ?? "") || compareCodePoints(a.id, b.id),
+      );
+      sorted.set(parent, list);
+    }
+    return list;
+  }
   const outlines = new Map<NodeId, string | null>();
 
   /** 兄弟の中での 1 始まりの番号。 */
   function positionOf(node: InstanceNode): number {
-    let index = sortedChildren.get(node.parent);
+    let index = positions.get(node.parent);
     if (index === undefined) {
-      const sorted = [...instance.children(node.parent)].sort(
-        (a, b) => compareCodePoints(a.order ?? "", b.order ?? "") || compareCodePoints(a.id, b.id),
-      );
-      index = new Map(sorted.map((n, i) => [n.id, i + 1]));
-      sortedChildren.set(node.parent, index);
+      index = new Map(childrenOf(node.parent).map((n, i) => [n.id, i + 1]));
+      positions.set(node.parent, index);
     }
     return index.get(node.id) ?? 0;
   }
@@ -59,5 +71,6 @@ export function createNodeTree(instance: Instance): NodeTree {
       outlines.set(id, result);
       return result;
     },
+    children: childrenOf,
   };
 }

@@ -6,22 +6,31 @@
 // フィールドの種類ごとの評価：
 //   計算フィールドでない  保存値があれば stored、無ければ empty
 //   inherit               eval/inherit.ts（§8.2）
-//   rollup / formula      X-09・X-11 で実装する。それまでは値を返さず、`unsupported` を付けた空を返す
+//   rollup                eval/rollup.ts（§8.1）
+//   formula               X-11 で実装する。それまでは値を返さず、`unsupported` を付けた空を返す
 import type { FieldId, NodeId, NodeView, Value } from "../api.ts";
+import { DEFAULT_FISCAL, type ClockSnapshot, type FiscalSettings } from "../date.ts";
 import type { FieldDef, SchemaModel } from "../schema/model.ts";
+import { EVAL_LIMITS, type EvalLimits, type LimitReason } from "./expr-eval.ts";
 import { resolveInherit } from "./inherit.ts";
 import { storedValue, type Instance, type InstanceNode } from "./instance.ts";
+import { createNodeTree, type NodeTree } from "./node-info.ts";
+import { createWhereCache, resolveRollup, type WhereCache } from "./rollup.ts";
 
 export type EffectiveSource = NodeView["effective"][string]["source"];
 
-/** 実効値。`NodeView.effective` の要素に、未実装の計算の印（`unsupported`）を加えたもの。 */
+/** 実効値。`NodeView.effective` の要素に、評価の付帯情報（未実装の計算・診断の材料）を加えたもの。 */
 export interface Effective {
   readonly value: Value;
   readonly source: EffectiveSource;
   /** 値の出どころのノード（inherit のとき）。ルートの params から継承した場合は無い。 */
   readonly from?: NodeId;
-  /** まだ評価できない計算（X-09 rollup、X-11 formula）。このときの `value` と `source` は意味を持たない。 */
-  readonly unsupported?: "rollup" | "formula";
+  /** まだ評価できない計算（X-11 formula）。このときの `value` と `source` は意味を持たない。 */
+  readonly unsupported?: "formula";
+  /** rollup の where の評価が制限を超えたため、結果を空にした（E20 の材料）。 */
+  readonly limit?: LimitReason;
+  /** `whenNoSource: "input"` の入力値が、対象ノードがあるため無視されている（D17 の材料）。 */
+  readonly ignoredInput?: true;
 }
 
 export interface Evaluator {
@@ -31,24 +40,43 @@ export interface Evaluator {
   param: (field: FieldId) => Effective | undefined;
 }
 
+export interface EvaluatorOptions {
+  /** rollup の where の `TODAY()`・`NOW()`。既定は今日・現在時刻なし（空）。 */
+  readonly clock?: ClockSnapshot;
+  /** rollup の where の会計年度の関数。既定は DEFAULT_FISCAL。 */
+  readonly fiscal?: FiscalSettings;
+  /** rollup の where の評価時の制限。既定は EVAL_LIMITS。 */
+  readonly limits?: EvalLimits;
+  /** rollup の where の `DEPTH()`・`OUTLINE()` の材料。無ければ instance から作る。 */
+  readonly tree?: NodeTree;
+}
+
 export const EMPTY: Effective = { value: null, source: "empty" };
 
 /** 評価中に各計算から呼ぶ文脈。 */
 export interface EvalContext {
   readonly model: SchemaModel;
   readonly instance: Instance;
+  readonly clock: ClockSnapshot;
+  readonly fiscal: FiscalSettings;
+  readonly limits: EvalLimits;
+  readonly tree: NodeTree;
+  readonly whereCache: WhereCache;
+  /** 計算から参照の値を引くための評価器（自身）。 */
+  readonly evaluator: Evaluator;
   effective: (node: NodeId, field: FieldId) => Effective | undefined;
   param: (field: FieldId) => Effective | undefined;
 }
 
-export function createEvaluator(model: SchemaModel, instance: Instance): Evaluator {
+const NO_CLOCK: ClockSnapshot = { today: null, now: null };
+
+export function createEvaluator(model: SchemaModel, instance: Instance, opts: EvaluatorOptions = {}): Evaluator {
   const memo = new Map<NodeId, Map<FieldId, Effective>>();
   const paramMemo = new Map<FieldId, Effective>();
   const inProgress = new Set<string>();
+  const paramInProgress = new Set<FieldId>();
 
-  const ctx: EvalContext = {
-    model,
-    instance,
+  const evaluator: Evaluator = {
     effective(id, field) {
       const node = instance.node(id);
       if (node === undefined) return undefined;
@@ -74,22 +102,55 @@ export function createEvaluator(model: SchemaModel, instance: Instance): Evaluat
       if (def === undefined) return undefined;
       const hit = paramMemo.get(field);
       if (hit !== undefined) return hit;
-      const result = evaluateStoredOrComputed(def, instance.param(field));
+      // ルートの rollup の where が `root.x` で自身を参照する循環は S08 で拒否されるが、評価は止める。
+      if (paramInProgress.has(field)) return EMPTY;
+      paramInProgress.add(field);
+      const result = evaluateRootField(ctx, def);
+      paramInProgress.delete(field);
       paramMemo.set(field, result);
       return result;
     },
   };
-  return { effective: ctx.effective, param: ctx.param };
+  const ctx: EvalContext = {
+    model,
+    instance,
+    clock: opts.clock ?? NO_CLOCK,
+    fiscal: opts.fiscal ?? DEFAULT_FISCAL,
+    limits: opts.limits ?? EVAL_LIMITS,
+    tree: opts.tree ?? createNodeTree(instance),
+    whereCache: createWhereCache(),
+    evaluator,
+    effective: evaluator.effective,
+    param: evaluator.param,
+  };
+  return evaluator;
 }
 
 function evaluateField(ctx: EvalContext, node: InstanceNode, def: FieldDef): Effective {
-  if (def.computed?.kind === "inherit") return resolveInherit(ctx, node, def, def.computed);
-  return evaluateStoredOrComputed(def, storedValue(node.values, def.id));
+  switch (def.computed?.kind) {
+    case "inherit":
+      return resolveInherit(ctx, node, def, def.computed);
+    case "rollup":
+      return resolveRollup(ctx, node, def, def.computed);
+    case "formula":
+      return { ...EMPTY, unsupported: "formula" };
+    case undefined:
+      return fromStored(storedValue(node.values, def.id));
+  }
 }
 
-/** inherit 以外のフィールド。ルートのフィールドは inherit を持たない（S13）ので、ここだけで評価できる。 */
-function evaluateStoredOrComputed(def: FieldDef, stored: Value | undefined): Effective {
-  const kind = def.computed?.kind;
-  if (kind === "rollup" || kind === "formula") return { ...EMPTY, unsupported: kind };
+/** ルートのフィールド。inherit は持たない（S13）。 */
+function evaluateRootField(ctx: EvalContext, def: FieldDef): Effective {
+  switch (def.computed?.kind) {
+    case "rollup":
+      return resolveRollup(ctx, undefined, def, def.computed);
+    case "formula":
+      return { ...EMPTY, unsupported: "formula" };
+    default:
+      return fromStored(ctx.instance.param(def.id));
+  }
+}
+
+function fromStored(stored: Value | undefined): Effective {
   return stored === undefined ? EMPTY : { value: stored, source: "stored" };
 }

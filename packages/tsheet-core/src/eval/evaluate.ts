@@ -9,18 +9,18 @@
 //   `x`         文脈のノードの実効値（ルートが文脈なら params）
 //   `parent.x`  親の実効値。親がルートなら params、親が見つからない（D04）なら空
 //   `root.x`    params の実効値
-// rollup / formula の実効値は X-09・X-11 までは求まらないので空として扱う。
-import type { Diagnostic, ExprContext, FieldId, NodeId, Result, Value } from "../api.ts";
+// formula の実効値は X-11 までは求まらないので空として扱う（eval/refs.ts）。
+import type { Diagnostic, ExprContext, NodeId, Result, Value } from "../api.ts";
 import type { ClockSnapshot, FiscalSettings } from "../date.ts";
 import { formatDecimal } from "../decimal.ts";
 import { checkExpressionIn, problemToDiagnostic } from "../expr/check.ts";
-import type { FieldDef, SchemaModel } from "../schema/model.ts";
-import type { Effective, Evaluator } from "./evaluator.ts";
-import { evaluateAst, EVAL_LIMITS, type EvalLimits, type ExprRefs, type LimitReason } from "./expr-eval.ts";
-import type { NodeContext } from "./functions.ts";
+import type { SchemaModel } from "../schema/model.ts";
+import type { Evaluator } from "./evaluator.ts";
+import { evaluateAst, EVAL_LIMITS, type EvalLimits, type LimitReason } from "./expr-eval.ts";
 import type { Instance, InstanceNode } from "./instance.ts";
 import { createNodeTree, type NodeTree } from "./node-info.ts";
-import { fromFieldValue, roundDecimalValue, type RtValue } from "./value.ts";
+import { createRefs, nodeContext } from "./refs.ts";
+import { roundDecimalValue, type RtValue } from "./value.ts";
 
 /** E20 の診断コード。 */
 export const LIMIT_DIAGNOSTIC_CODE = "E20";
@@ -95,48 +95,19 @@ export function evaluateExpression(
   });
   const type = checked.info.resultType;
   if (outcome.ok) return { ok: true, value: { value: toValue(outcome.value), type }, diagnostics: [] };
-  const limit = outcome.limit === "steps" ? limits.maxSteps : outcome.limit === "stringLength" ? limits.maxStringLength : undefined;
-  const diagnostic: Diagnostic = {
-    code: LIMIT_DIAGNOSTIC_CODE,
-    severity: "error",
-    message: LIMIT_MESSAGE[outcome.limit],
-    at: where,
-    detail: { reason: outcome.limit, ...(limit === undefined ? {} : { limit }) },
-  };
+  const diagnostic = limitDiagnostic(outcome.limit, limits, where);
   return { ok: true, value: { value: null, type }, diagnostics: [diagnostic] };
 }
 
-/** 実効値を式の値にする。rollup / formula が未実装（unsupported）なら空。 */
-function valueOf(def: FieldDef | undefined, r: Effective | undefined): RtValue {
-  if (def === undefined || r === undefined || r.unsupported !== undefined) return null;
-  return fromFieldValue(def, r.value);
-}
-
-function createRefs(model: SchemaModel, instance: Instance, evaluator: Evaluator, node: InstanceNode | undefined): ExprRefs {
-  const param = (field: FieldId): RtValue => valueOf(model.root.fieldIndex.get(field), evaluator.param(field));
-  const fieldOf = (n: InstanceNode, field: FieldId): RtValue =>
-    valueOf(model.typeIndex.get(n.type)?.fieldIndex.get(field), evaluator.effective(n.id, field));
+/** 評価時の制限を超えたことの診断（E20）。 */
+export function limitDiagnostic(reason: LimitReason, limits: EvalLimits, at: Diagnostic["at"]): Diagnostic {
+  const limit = reason === "steps" ? limits.maxSteps : reason === "stringLength" ? limits.maxStringLength : undefined;
   return {
-    self: (field) => (node === undefined ? param(field) : fieldOf(node, field)),
-    parent: (field) => {
-      if (node === undefined) return null; // ルートに親は無い（型検査で拒否済み）
-      if (node.parent === null) return param(field);
-      const parent = instance.node(node.parent);
-      return parent === undefined ? null : fieldOf(parent, field);
-    },
-    root: param,
-  };
-}
-
-function nodeContext(node: InstanceNode, tree: NodeTree): NodeContext {
-  return {
-    id: node.id,
-    depth: () => tree.depth(node.id),
-    outline: () => tree.outline(node.id),
-    ...(node.created === undefined ? {} : { created: node.created }),
-    ...(node.updated === undefined ? {} : { updated: node.updated }),
-    ...(node.createdBy === undefined ? {} : { createdBy: node.createdBy }),
-    ...(node.updatedBy === undefined ? {} : { updatedBy: node.updatedBy }),
+    code: LIMIT_DIAGNOSTIC_CODE,
+    severity: "error",
+    message: LIMIT_MESSAGE[reason],
+    ...(at === undefined ? {} : { at }),
+    detail: { reason, ...(limit === undefined ? {} : { limit }) },
   };
 }
 
