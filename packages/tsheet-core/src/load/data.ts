@@ -26,6 +26,8 @@ export interface DataRecord {
 export interface InvalidLine {
   readonly line: number;
   readonly text: string;
+  /** コンフリクトマーカーの行（D22）。false は D01 の行。 */
+  readonly conflictMarker: boolean;
 }
 
 export interface ReadDataResult {
@@ -70,13 +72,13 @@ export function readData(text: string, part: PartPath, markerLines: readonly num
     const line = i + 1;
     const lineText = lines[i] ?? "";
     if (markers.has(line)) {
-      invalidLines.push({ line, text: lineText });
+      invalidLines.push({ line, text: lineText, conflictMarker: true });
       continue;
     }
     const structural = validateRecordLine(lineText, line, part);
     if (structural.length > 0) {
       diagnostics.push(...structural);
-      invalidLines.push({ line, text: lineText });
+      invalidLines.push({ line, text: lineText, conflictMarker: false });
       continue;
     }
     const record = toRecord(JSON.parse(lineText) as Record<string, unknown>, line);
