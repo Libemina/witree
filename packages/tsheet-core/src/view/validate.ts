@@ -629,6 +629,17 @@ export function validateViews(schema: SchemaModel, input: ValidateViewsInput): V
   return { diagnostics, views };
 }
 
+/**
+ * marks の項目が存在しないレコード・フィールドを参照しているか（V11。§8.2）。`field` を省くとレコード単位の判定。
+ * serialize（保存時の削除）と共有する。
+ */
+export function isStaleMark(schema: SchemaModel, records: ReadonlyMap<NodeId, TypeName>, id: NodeId, field?: FieldId): boolean {
+  const type = records.get(id);
+  if (type === undefined) return true;
+  if (field === undefined) return false;
+  return schema.typeIndex.get(type)?.fieldIndex.has(field) !== true;
+}
+
 /** V11：存在しないレコードと、レコードの型にないフィールドの cells（§8.2。保存時に削除する）。 */
 function staleMarks(schema: SchemaModel, marks: MarksDef, part: PartPath, records: ReadonlyMap<NodeId, TypeName>): Diagnostic[] {
   const out: Diagnostic[] = [];
@@ -639,9 +650,8 @@ function staleMarks(schema: SchemaModel, marks: MarksDef, part: PartPath, record
       out.push({ code: CODES.marksStale, severity: "warning", message: `marks のレコード "${id}" は存在しません（保存時に削除します）`, at: { ...at, node: id }, detail: { reason: "unknownRecord", path: `/records/${id}` } });
       continue;
     }
-    const fields: ReadonlyMap<FieldId, FieldDef> | undefined = schema.typeIndex.get(type)?.fieldIndex;
     for (const field of Object.keys(mark.cells ?? {})) {
-      if (fields?.has(field) === true) continue;
+      if (!isStaleMark(schema, records, id, field)) continue;
       out.push({
         code: CODES.marksStale,
         severity: "warning",

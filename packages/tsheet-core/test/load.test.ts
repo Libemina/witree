@@ -147,7 +147,8 @@ describe("正しい小さなワークブック", () => {
     parts["data.jsonl"] = "﻿" + (parts["data.jsonl"] ?? "").replaceAll("\n", "\r\n");
     parts["workbook.json"] = "﻿" + (parts["workbook.json"] ?? "");
     const w = loaded(parts);
-    expect(w.diagnostics).toEqual([]);
+    // 読み込みは受理し、次回の保存で正規化されることだけを D20 で知らせる。
+    expect(w.diagnostics.map((d) => [d.code, d.detail])).toEqual([["D20", { reason: "layout", causes: ["bom", "crlf"] }]]);
     expect(w.nodes).toHaveLength(5);
   });
 });
@@ -540,14 +541,15 @@ describe("D10（保存値の型・制約）", () => {
   test("正規化できる値・null は D10 にならず、レコードの値は書き換えない", () => {
     const values = { name: "", cost: "1.5", tags: ["b", "a"], day: null };
     const w = loaded(workbook({ schema: schemaWithFields(), records: site(values) }));
-    expect(w.diagnostics).toEqual([]);
+    // 正規化すると変わる行なので D20（保存時に正規化される）だけが出る。
+    expect(codesOf(w.diagnostics)).toEqual(["D20"]);
     expect(w.nodes[0]?.values).toEqual(values);
   });
 
   test("違反ごとに D10 を報告し、位置と値を付ける", () => {
     const w = loaded(workbook({ schema: schemaWithFields(), records: site({ name: 1, cost: "1.234", tags: ["a", "a"], day: "2026-02-30" }) }));
-    expect(codesOf(w.diagnostics)).toEqual(["D10", "D10", "D10", "D10"]);
-    expect(w.diagnostics.map((d) => d.detail)).toEqual([
+    expect(codesOf(w.diagnostics)).toEqual(["D10", "D10", "D10", "D10", "D20"]);
+    expect(ofCode(w, "D10").map((d) => d.detail)).toEqual([
       { reason: "jsonType", value: 1 },
       { reason: "scale", value: "1.234" },
       { reason: "duplicate", value: ["a", "a"] },
@@ -582,7 +584,8 @@ describe("D10（保存値の型・制約）", () => {
   test("id が重複したレコードは最初のものだけを検査する", () => {
     const records = [...site({ day: "2026-01-01" }), rec(1, "Site", null, "a1", { values: { day: "bad" } })];
     const w = loaded(workbook({ schema: schemaWithFields(), records }));
-    expect(codesOf(w.diagnostics)).toEqual(["D02"]);
+    // 重複した行が id 順に並んでいないので、行の並びの D20 も出る。
+    expect(codesOf(w.diagnostics)).toEqual(["D02", "D20"]);
   });
 
   test("スキーマを読めないときは検査しない", () => {
@@ -681,7 +684,7 @@ describe("D18（doc のパス）", () => {
   test("params → レコード（入力の順）→ キーの順で、D10 の後に並ぶ", () => {
     const records = [...site({ spec: "x.md", notes: "y.md", name: 1 }), rec(9, "Nope", null, "b0", { values: { notes: "z.md" } })];
     const w = loaded(workbook({ schema: schemaWithDoc(), records, manifest: { ...MANIFEST, params: { fy: 2026, memo: "m.md" } } }));
-    expect(codesOf(w.diagnostics)).toEqual(["D03", "D10", "D18", "D18", "D18"]);
+    expect(codesOf(w.diagnostics)).toEqual(["D03", "D10", "D18", "D18", "D18", "D20"]);
     expect(ofCode(w, "D18").map((d) => d.at?.field)).toEqual(["memo", "spec", "notes"]);
   });
 
@@ -710,7 +713,7 @@ describe("D18（doc のパス）", () => {
   test("id が重複したレコードは最初のものだけを検査する", () => {
     const records = [...site({ notes: notesPath }), rec(1, "Site", null, "a1", { values: { notes: "../x.md" } })];
     const w = loaded(workbook({ schema: schemaWithDoc(), records, extra: docs(notesPath) }));
-    expect(codesOf(w.diagnostics)).toEqual(["D02"]);
+    expect(codesOf(w.diagnostics)).toEqual(["D02", "D20"]);
   });
 
   test("スキーマを読めないときは検査しない", () => {

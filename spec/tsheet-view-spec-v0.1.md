@@ -376,10 +376,13 @@ V 系の `error` がある View は開けないが、ワークブック自体は
 
 View 定義と marks は人が編集しうるため、本体仕様 §11.1 のような厳密な正規化は課さない。ただしアプリが保存する際は次に従う。
 
-- 2 スペースのインデント、キーは本書の表の記載順、UTF-8・LF・末尾改行。
+- 2 スペースのインデント（ECMAScript の `JSON.stringify(value, null, 2)` の出力。配列とオブジェクトは要素ごとに改行する）、UTF-8・LF・末尾改行。
+- キーは本書の表の記載順に並べる。表に挙がっていないキー（`$schema`、`rules` の `description`、`sort`・`filter`・`style`・`keys` のキーなど）は、メタスキーマ（`meta/view.v0.1.json`・`meta/marks.v0.1.json`）の `properties` の記載順に従う。
 - marks の `records` のキーは `id` のコードポイント順、`cells` のキーはフィールド ID のコードポイント順に並べる。
-- 既定値と同じ値の属性（`hidden: false` など）は書き出さない。
-- `columns` の順序は利用者の並び順そのものなので、並べ替えない。
+- 既定値と同じ値の属性（`hidden: false` など）は書き出さない。対象の既定値は、メタスキーマの `default` と、本書の表に固定の値で書かれたもの（`expandDepth: 1`、`rows.height: "auto"`、列の `width`（`$title` は 240、それ以外は 120）、`crosstab` の `columnWidth: 96` と `keys: "fromData"`、`format` の `unit: "suffix"`・`boolean: "checkbox"`・`enum: "label"`・`ref: "title"`・`doc: "preview"`）である。フィールドの型によって決まる既定（列の `align`、`format` の `decimals`）は省略しない。
+- 省略の結果、または元から空になった任意のオブジェクト（`tree`・`rows`・`filter`・`panel`・`format`、marks の `cells`）は書き出さない。
+- `columns` の順序は利用者の並び順そのものなので、並べ替えない。ほかの配列（`sort`・`rules` など）の順序も変えない。
+- エンジンの `serialize()` は、構造検証を通った View 定義と marks を常にこの形式で書き直す（marks からは V11 の項目を削除する）。構造違反（V16）の View 定義と marks は、元のテキストのまま書き出す。
 
 ## 11. 個人状態（ワークブックに含めないもの）
 
