@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import type { Values } from "../src/api.ts";
 import { hasSchemaError, loadSchema, type SchemaModel } from "../src/index.ts";
-import { createEvaluator, createInstance, rollupDiagnostics, type EvalLimits, type Evaluator, type EvaluatorOptions, type InstanceNode } from "../src/eval/index.ts";
+import { createEvaluator, createInstance, computedDiagnostics, type EvalLimits, type Evaluator, type EvaluatorOptions, type InstanceNode } from "../src/eval/index.ts";
 
 // サンプルのワークブック。Node とブラウザの両方で動かすため、node:fs ではなく Vite の glob import で読む。
 const exampleFiles = import.meta.glob<string>("../../../examples/*/*", { query: "?raw", import: "default", eager: true });
@@ -313,7 +313,7 @@ describe("rollup：where", () => {
     const limits: EvalLimits = { maxSteps: 3, maxStringLength: 100 }; // "n > 0" は 3 ステップ
     const ev = evaluatorOf(nodes, { limits });
     expect(ev.effective("g", "cntPositive")).toEqual({ value: 49, source: "rollup" });
-    expect(rollupDiagnostics(MODEL, nodes, ev, limits).filter((d) => d.code === "E20")).toEqual([]);
+    expect(computedDiagnostics(MODEL, nodes, ev, limits).filter((d) => d.code === "E20")).toEqual([]);
   });
 
   test("where の評価が制限を超えたら、集計結果全体を空にして E20", () => {
@@ -322,7 +322,7 @@ describe("rollup：where", () => {
     const ev = evaluatorOf(nodes, { limits });
     expect(ev.effective("g", "cntPositive")).toEqual({ value: null, source: "empty", limit: "steps" });
     expect(value(ev, "cnt")).toBe(1); // where の無い集計は影響を受けない
-    expect(rollupDiagnostics(MODEL, nodes, ev, limits).filter((d) => d.code === "E20")).toEqual([
+    expect(computedDiagnostics(MODEL, nodes, ev, limits).filter((d) => d.code === "E20")).toEqual([
       {
         code: "E20",
         severity: "error",
@@ -388,7 +388,7 @@ describe("rollup：whenNoSource", () => {
 });
 
 describe("rollup：D17", () => {
-  const d17 = (nodes: InstanceNode[]) => rollupDiagnostics(MODEL, nodes, evaluatorOf(nodes)).filter((d) => d.code === "D17");
+  const d17 = (nodes: InstanceNode[]) => computedDiagnostics(MODEL, nodes, evaluatorOf(nodes)).filter((d) => d.code === "D17");
 
   test("対象ノードがあり、入力値がある", () => {
     expect(d17([node("g", "Group", null, { inputN: 7 }), node("i1", "Item", "g", { n: 2 })])).toEqual([
@@ -420,7 +420,7 @@ describe("rollup：D17", () => {
       },
     });
     const nodes = [node("g", "G", null, { v: 5 }), node("t", "T", "g", { n: 1 })];
-    expect(rollupDiagnostics(model, nodes, evaluatorOf(nodes, {}, model)).map((d) => d.code)).toEqual(["D17"]);
+    expect(computedDiagnostics(model, nodes, evaluatorOf(nodes, {}, model)).map((d) => d.code)).toEqual(["D17"]);
   });
 });
 
@@ -513,10 +513,10 @@ describe("rollup：サンプル", () => {
     expect(task("リリース", "effort")).toEqual({ value: 1, source: "default-input" });
   });
 
-  test("サンプルに D17・E20 は無い", () => {
+  test("サンプルに D10・D17・E20 は無い（formula を含む）", () => {
     for (const name of ["param-sheet", "budget", "wbs"]) {
       const { model, records, ev } = loadExample(name);
-      expect(rollupDiagnostics(model, records, ev), name).toEqual([]);
+      expect(computedDiagnostics(model, records, ev), name).toEqual([]);
     }
   });
 });

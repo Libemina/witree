@@ -9,7 +9,6 @@
 //   `x`         文脈のノードの実効値（ルートが文脈なら params）
 //   `parent.x`  親の実効値。親がルートなら params、親が見つからない（D04）なら空
 //   `root.x`    params の実効値
-// formula の実効値は X-11 までは求まらないので空として扱う（eval/refs.ts）。
 import type { Diagnostic, ExprContext, NodeId, Result, Value } from "../api.ts";
 import type { ClockSnapshot, FiscalSettings } from "../date.ts";
 import { formatDecimal } from "../decimal.ts";

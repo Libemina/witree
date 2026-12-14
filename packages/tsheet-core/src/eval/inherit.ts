@@ -56,7 +56,6 @@ function findAncestorCandidate(ctx: EvalContext, node: InstanceNode, def: FieldD
 
 /** 候補の実効値を継承値にする。`candidate` が undefined ならルートからの継承。 */
 function adopt(r: Effective, candidate: NodeId | undefined): Effective {
-  if (r.unsupported !== undefined) return { ...EMPTY, unsupported: r.unsupported };
   if (r.source === "empty") return EMPTY;
   // 候補自身が継承した値なら、その出どころを引き継ぐ（ルートからの継承なら `from` は無いまま）。
   const from = r.source === "inherited" ? r.from : candidate;
