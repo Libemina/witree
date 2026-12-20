@@ -26,31 +26,11 @@
     {
       "field": "Account.total",
       "labelExpr": "\"FY\" & root.fiscalYear & \" 合計\"",
-      "width": 120,
       "format": {
         "thousands": true
       }
     }
   ],
-  "crosstab": {
-    "sourceType": "Entry",
-    "key": "period",
-    "keys": {
-      "from": "2026-04",
-      "to": "2027-03",
-      "step": "month"
-    },
-    "keyLabel": "M月",
-    "value": "amount",
-    "fn": "sum",
-    "columnWidth": 96,
-    "format": {
-      "thousands": true,
-      "unit": "none"
-    },
-    "rowTotal": true,
-    "columnTotal": true
-  },
   "rules": [
     {
       "id": "negative",
@@ -81,5 +61,23 @@
         "bg": "yellow"
       }
     }
-  ]
+  ],
+  "crosstab": {
+    "sourceType": "Entry",
+    "key": "period",
+    "keys": {
+      "from": "2026-04",
+      "to": "2027-03",
+      "step": "month"
+    },
+    "keyLabel": "M月",
+    "value": "amount",
+    "fn": "sum",
+    "format": {
+      "thousands": true,
+      "unit": "none"
+    },
+    "rowTotal": true,
+    "columnTotal": true
+  }
 }
