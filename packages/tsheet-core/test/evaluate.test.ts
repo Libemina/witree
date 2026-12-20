@@ -98,9 +98,9 @@ describe("evaluateExpression：評価", () => {
     expect(r.ok && r.value).toEqual({ value: "Tokyo", type: "string" });
   });
 
-  test("rollup は集計結果を参照し、formula は X-11 までは空", () => {
+  test("rollup は集計結果を、formula は計算結果を参照する", () => {
     expect(evaluateExpression(input, "deviceCount", { node: "s1" })).toMatchObject({ ok: true, value: { value: 1 } });
-    expect(evaluateExpression(input, "ISBLANK(fqdn)", { node: "d1" })).toMatchObject({ ok: true, value: { value: true } });
+    expect(evaluateExpression(input, "UPPER(fqdn)", { node: "d1" })).toMatchObject({ ok: true, value: { value: "TKY01.EXAMPLE.JP" } });
   });
 
   test("ルートを文脈とする式は params を自ノードとして参照する", () => {

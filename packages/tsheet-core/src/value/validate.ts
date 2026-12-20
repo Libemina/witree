@@ -9,7 +9,8 @@ import { normalizeValue, type ValueViolation } from "./normalize.ts";
 
 export const VALUE_DIAGNOSTIC_CODE = "D10";
 
-const MESSAGES: Record<ValueViolation, string> = {
+/** D10 の違反の種類ごとのメッセージ（formula の結果の D10 でも使う）。 */
+export const VALUE_VIOLATION_MESSAGES: Readonly<Record<ValueViolation, string>> = {
   jsonType: "値の型がフィールドの型と一致しません",
   notFinite: "NaN・Infinity は number の値にできません",
   integer: "integer のフィールドに整数でない値があります",
@@ -54,7 +55,7 @@ export function checkValues(type: TypeDef, source: ValueSource, part: PartPath):
     diagnostics.push({
       code: VALUE_DIAGNOSTIC_CODE,
       severity: "error",
-      message: `${key}：${MESSAGES[result.violation]}`,
+      message: `${key}：${VALUE_VIOLATION_MESSAGES[result.violation]}`,
       at,
       detail: { reason: result.violation, value: raw },
     });

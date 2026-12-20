@@ -15,7 +15,7 @@ import { cidrContains, parseIpv4, parseIpv6 } from "../net.ts";
 import { compileRegex } from "../regex.ts";
 import { simpleLower, simpleUpper } from "./casemap.ts";
 import { compareValues, type OperatorEnv } from "./operators.ts";
-import { bool, coerceTo, date, datetime, dec, isNumeric, num, roundDecimalValue, str, toNum, type RtValue } from "./value.ts";
+import { bool, coerceTo, date, datetime, dec, decimalOfNumber, isNumeric, num, roundDecimalValue, str, toNum, type RtValue } from "./value.ts";
 
 /** 評価を打ち切るべき制限に達した（E20）。 */
 export const LIMIT_EXCEEDED: unique symbol = Symbol("LIMIT_EXCEEDED");
@@ -119,16 +119,6 @@ const COALESCE: FunctionImpl = (args, _env, resultType) => {
 // ---------------------------------------------------------------------------
 // 数値
 // ---------------------------------------------------------------------------
-
-/** number を最短表現の 10 進として decimal にする（ROUND を 2 進の誤差に左右されずに行うため）。 */
-function decimalOfNumber(x: number): D.Decimal {
-  const m = /^(-?)([0-9]+)(?:\.([0-9]+))?(?:e([+-][0-9]+))?$/.exec(String(x));
-  if (m === null) throw new RangeError(`有限でない数: ${String(x)}`);
-  const digits = (m[2] ?? "") + (m[3] ?? "");
-  const exponent = Number(m[4] ?? "0") - (m[3] ?? "").length; // 値 = digits × 10^exponent
-  const units = BigInt(digits) * (exponent > 0 ? 10n ** BigInt(exponent) : 1n);
-  return { units: m[1] === "-" ? -units : units, scale: exponent < 0 ? -exponent : 0 };
-}
 
 /** ROUND の桁数の範囲。これを超えて細かい桁はどの number にも無く、粗い桁ではどの number も 0 になる。 */
 const ROUND_DIGITS_LIMIT = 400;

@@ -150,7 +150,7 @@ function compileWhere(ctx: EvalContext, def: FieldDef, rollup: RollupDef): Compi
 function sourceValue(ctx: EvalContext, node: InstanceNode, field: string): RtValue {
   const def = ctx.model.typeIndex.get(node.type)?.fieldIndex.get(field);
   const r = ctx.effective(node.id, field);
-  if (def === undefined || r === undefined || r.unsupported !== undefined) return null;
+  if (def === undefined || r === undefined) return null;
   const v = fromFieldValue(def, r.value);
   if (v?.type === "date" && !isValidDate(v.value)) return null;
   if (v?.type === "datetime" && parseDateTime(v.value) === undefined) return null;

@@ -292,10 +292,10 @@ describe("評価器の骨格", () => {
     expect(ev.effective("sys", "deviceCount")).toEqual({ value: 1, source: "inherited", from: "site" });
   });
 
-  test("rollup は集計結果を返し、formula は unsupported を返す（X-11 まで）", () => {
+  test("rollup は集計結果を、formula は計算結果を返す", () => {
     const ev = siteTree({ device: { hostname: "h" } });
     expect(ev.effective("site", "deviceCount")).toEqual({ value: 1, source: "rollup" });
-    expect(ev.effective("dev", "fqdn")?.unsupported).toBe("formula");
+    expect(ev.effective("dev", "fqdn")).toEqual({ value: "h", source: "formula" });
     expect(ev.param("total")).toEqual({ value: 1, source: "rollup" });
   });
 

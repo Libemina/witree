@@ -70,6 +70,16 @@ export function coerceTo(v: RtValue, type: ExprType | undefined): RtValue {
   return v;
 }
 
+/** number を最短表現の 10 進として decimal にする（ROUND を 2 進の誤差に左右されずに行うため）。 */
+export function decimalOfNumber(x: number): Decimal {
+  const m = /^(-?)([0-9]+)(?:\.([0-9]+))?(?:e([+-][0-9]+))?$/.exec(String(x));
+  if (m === null) throw new RangeError(`有限でない数: ${String(x)}`);
+  const digits = (m[2] ?? "") + (m[3] ?? "");
+  const exponent = Number(m[4] ?? "0") - (m[3] ?? "").length; // 値 = digits × 10^exponent
+  const units = BigInt(digits) * (exponent > 0 ? 10n ** BigInt(exponent) : 1n);
+  return { units: m[1] === "-" ? -units : units, scale: exponent < 0 ? -exponent : 0 };
+}
+
 /** number の文字列表現。JSON の最短表現と同じで、−0 は "0"（§11.1）。 */
 export function numberText(x: number): string {
   return x === 0 ? "0" : String(x);
