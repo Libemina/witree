@@ -27,5 +27,16 @@ pnpm generate     # meta/ のメタスキーマから検証関数を再生成（
 - テストは各パッケージの `test/` に置く（`src/` には置かない）。診断コード（S / D / V / E 系）は、発生するケースと発生しないケースの両方をテストする。
 - ESM のみ。相対 import は `.ts` 拡張子付き。enum・namespace など実行時コードを生む TypeScript 構文は使わない（`erasableSyntaxOnly`）。
 - 改行は LF。コメント・テスト名・コミットメッセージの本文は日本語でよい。
-- CI（`.github/workflows/ci.yml`）の `check` と `test-browser` が通らない PR は main にマージできない。tsheet-core のテストは Node とブラウザの両方で実行されるので、テストコードでも Node 専用の API（`node:fs` など）を使わない。ファイルが必要なテストデータは import できる形で用意する。
-- 1 Issue = 1 ブランチ = 1 PR。PR の本文に `Closes #番号` を書く。Issue の完了条件をすべて満たしてから PR を出す。
+- CI（`.github/workflows/ci.yml`）の `check` と `test-browser` が通らない PR は main と `release/**` にマージできない。tsheet-core のテストは Node とブラウザの両方で実行されるので、テストコードでも Node 専用の API（`node:fs` など）を使わない。ファイルが必要なテストデータは import できる形で用意する。
+- 1 Issue = 1 ブランチ = 1 PR。Issue の完了条件をすべて満たしてから PR を出す。
+
+## バージョンとブランチ
+
+マイルストーンは版の単位（`v0.3 式と計算` など）で、1 つの版に 1 つの `release/v0.n` ブランチを対応させる。版の構成は [docs/plan/mvp-plan.md](docs/plan/mvp-plan.md) の「マイルストーン」。
+
+- 版の作業を始めるとき、main から `release/v0.n` を作る。
+- Issue ごとに `release/v0.n` から `feature/<Issue番号>-<短い説明>`（例：`feature/100-ref-cycle`）を作り、`release/v0.n` へ PR を出す。
+- PR の本文に `Closes #番号` を書く。main 以外へのマージでは Issue が自動で閉じないので、マージしたら手動で閉じる。
+- 版の Issue がすべて終わったら、package.json の版を上げ（v0.3 なら `0.3.0`）、`release/v0.n` から main へ PR を出す。マージコミットでマージし、main にタグ `v0.n` を付けてマイルストーンを閉じる。
+- リリース後の不具合の修正や範囲内の仕様変更は、子番号のマイルストーンとブランチ（例：v0.3.1、`release/v0.3.1`）で扱う。
+- Dependabot の PR は main に向ける。main に入った変更は、作業中の `release/v0.n` に PR で取り込む。

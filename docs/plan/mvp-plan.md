@@ -7,6 +7,8 @@ GitHub Project：`Witree MVP`（ユーザー所有）
 
 ## Claude Code への実行手順
 
+> 登録は完了している。以下は登録時の手順の記録で、マイルストーンの現在の構成は「マイルストーン」の節を参照。
+
 このファイルを読み、`gh` で以下を登録してください。**実行前に、作成する件数と内容の一覧を提示して確認を取ること。**
 
 1. `gh auth status` を確認する。Project の操作に `project` スコープが必要なので、不足していれば `gh auth refresh -s project,read:project` を案内する。
@@ -48,15 +50,25 @@ GitHub Project：`Witree MVP`（ユーザー所有）
 
 | title | description |
 |---|---|
-| M0 基盤整備と仕様の補正 | 仕様の食い違いの解消、開発ツールの決定、リポジトリと CI の整備 |
-| M1 core: 読み込み・検証・保存 | load / serialize / pack / unpack、S 系・D 系の構造検証、正規化、ゴールデンテスト |
-| M2 core: 式言語と計算 | 式言語、decimal・日付、rollup / inherit / formula、値の検証、問い合わせ API |
-| M3 core: 変更・Undo・射影 | Op とトランザクション、逆操作、SchemaOp、View の検証と射影（crosstab を含む） |
-| M4 core: 差分とマージ | diff、reconcile（3 方向マージ）、resolve |
-| M5 CLI | CLI 仕様書と tsheet-cli の各コマンド、Git 連携 |
-| M6 Web アプリ | Worker ブリッジ、treeGrid / treePanel / crosstab、編集・Undo・診断表示 |
-| M7 デスクトップアプリ | Tauri 2、アトミック保存、ロック、スナップショット、外部変更の取り込み |
-| M8 業務評価と v0.1.0 リリース | パラメータシート・WBS・月次予算での評価とリリース準備 |
+| v0.1 リポジトリと仕様の土台 | 仕様の食い違いの解消、開発ツールの決定、リポジトリと CI の整備 |
+| v0.2 ブックの読み込みと保存 | load / serialize / pack / unpack、スキーマとデータの構造検証、値の保存形式と正規化 |
+| v0.3 式と計算 | 式言語、rollup / inherit / formula、値の検証、問い合わせ API、ゴールデンテスト。エンジンの読み取り側が揃う |
+| v0.4 CLI | コマンドでワークブックの検証・整形・変換・書き出しができる |
+| v0.5 Web アプリでの表示 | ブラウザでワークブックを開き、ツリー表の表示、行の追加や移動、保存ができる |
+| v0.6 セルの編集 | セルと詳細パネルで値の編集とノードの削除ができる |
+| v0.7 Undo とスキーマ編集 | Undo / Redo と、フィールドや型の変更ができる |
+| v0.8 クロス集計と書式 | クロス集計、計算列、書式、View の編集、個人状態を使える |
+| v0.9 差分とマージ | 変更の比較と 3 方向マージ、CLI の diff / merge と Git 連携ができる |
+| v0.10 デスクトップアプリ | Tauri 2 のデスクトップ版で、自動保存、ロック、外部変更の取り込みができる |
+| v0.11 MVP 評価 | パラメータシート・WBS・月次予算と性能で評価し、必要な機能がそろったかを判断する。足りなければ v0.12 以降で開発を続ける |
+| v1.0 製品リリース | MVP 評価で必要な機能がそろったと確証できたら、製品として公開する |
+
+各版は「できること」の単位で区切る。Issue の割り当ては GitHub のマイルストーンを正とする（この計画に載っていない、後から起票した Issue も含む）。
+
+- v0.11 の評価で必要な機能がそろったと確証できたら v1.0 に進む。機能が足りなければ v0.12 以降のマイルストーンを作って開発を続ける。
+- リリース後の不具合の修正や範囲内の仕様変更は、子番号のマイルストーンとブランチ（例：v0.3.1、`release/v0.3.1`）で扱う。
+- 作業を始めた当初の区切りは M0〜M8 だった（2026-12-28 に版の単位へ整理）。v0.1 と v0.2 は整理の時点で完了しており、タグはない。最初のタグは v0.3。
+- ここでの版はアプリとパッケージの版で、tsheet 形式の仕様の版（v0.1）とは別のもの。
 
 ## Project のフィールド
 
@@ -75,7 +87,7 @@ Roadmap ビューは Start date と Target date で表示し、Milestone でグ�
 ## Issue 一覧
 
 ### P-01 Host に現在時刻と利用者識別子を追加する
-- milestone: M0 基盤整備と仕様の補正
+- milestone: v0.1 リポジトリと仕様の土台
 - labels: type:spec, area:spec, area:core
 - priority: P0
 - size: S
@@ -93,7 +105,7 @@ Roadmap ビューは Start date と Target date で表示し、Milestone でグ�
 - 型定義・エンジン API 仕様・本体仕様の記述が一致している
 
 ### P-02 システム項目の反映漏れを補う（View の特殊列・書き込み規則・マージ規則）
-- milestone: M0 基盤整備と仕様の補正
+- milestone: v0.1 リポジトリと仕様の土台
 - labels: type:spec, area:spec
 - priority: P0
 - size: M
@@ -111,7 +123,7 @@ Roadmap ビューは Start date と Target date で表示し、Milestone でグ�
 - 3 つの仕様書とメタスキーマの記述が一致している
 
 ### P-03 Engine の同期メソッドと「すべて Promise」原則を整合させる
-- milestone: M0 基盤整備と仕様の補正
+- milestone: v0.1 リポジトリと仕様の土台
 - labels: type:spec, type:decision, area:spec, area:core
 - priority: P0
 - size: S
@@ -127,7 +139,7 @@ Roadmap ビューは Start date と Target date で表示し、Milestone でグ�
 - 決定内容と理由を記録し、型定義とエンジン API 仕様 §5.2・§12 を更新している
 
 ### P-04 View の計算列（$expr）を仕様化し、レコードの formulas キーを予約する
-- milestone: M0 基盤整備と仕様の補正
+- milestone: v0.1 リポジトリと仕様の土台
 - labels: type:spec, area:spec
 - priority: P1
 - size: M
@@ -145,7 +157,7 @@ Roadmap ビューは Start date と Target date で表示し、Milestone でグ�
 - 仕様書とメタスキーマが更新され、既存サンプルが引き続き検証を通る
 
 ### P-05 仕様書の節番号と表記の揺れを整理する
-- milestone: M0 基盤整備と仕様の補正
+- milestone: v0.1 リポジトリと仕様の土台
 - labels: type:docs, area:spec
 - priority: P2
 - size: S
@@ -159,7 +171,7 @@ Roadmap ビューは Start date と Target date で表示し、Milestone でグ�
 - 診断コードの範囲表記が本体仕様 §12 と一致している
 
 ### P-06 ライセンスを決定して LICENSE を追加する
-- milestone: M0 基盤整備と仕様の補正
+- milestone: v0.1 リポジトリと仕様の土台
 - labels: type:decision, area:repo
 - priority: P0
 - size: S
@@ -172,7 +184,7 @@ Roadmap ビューは Start date と Target date で表示し、Milestone でグ�
 - 決定内容と理由を記録し、`LICENSE` を追加して README のライセンス欄を更新している
 
 ### P-07 SECURITY.md を追加する
-- milestone: M0 基盤整備と仕様の補正
+- milestone: v0.1 リポジトリと仕様の土台
 - labels: type:docs, area:repo, security
 - priority: P1
 - size: S
@@ -182,7 +194,7 @@ Roadmap ビューは Start date と Target date で表示し、Milestone でグ�
 - 報告窓口を Private vulnerability reporting とし、サポート対象（v0.1 の開発中は main のみ）を記載している
 
 ### P-08 開発ツールを決定する（ADR-0001）
-- milestone: M0 基盤整備と仕様の補正
+- milestone: v0.1 リポジトリと仕様の土台
 - labels: type:decision, area:repo
 - priority: P0
 - size: S
@@ -202,7 +214,7 @@ Roadmap ビューは Start date と Target date で表示し、Milestone でグ�
 - ADR がマージされている
 
 ### P-09 モノレポの雛形を作る
-- milestone: M0 基盤整備と仕様の補正
+- milestone: v0.1 リポジトリと仕様の土台
 - labels: type:chore, area:repo
 - priority: P0
 - size: M
@@ -217,7 +229,7 @@ Roadmap ビューは Start date と Target date で表示し、Milestone でグ�
 - `pnpm install` → `pnpm typecheck` → `pnpm test` が空の状態で成功する
 
 ### P-10 決定性を強制する tsconfig と lint を設定する
-- milestone: M0 基盤整備と仕様の補正
+- milestone: v0.1 リポジトリと仕様の土台
 - labels: type:chore, area:core, determinism
 - priority: P0
 - size: S
@@ -231,7 +243,7 @@ Roadmap ビューは Start date と Target date で表示し、Milestone でグ�
 - 禁止 API を使うコードが lint または型検査で失敗することをテストで確認している
 
 ### P-11 CI を構築し、main の必須チェックに設定する
-- milestone: M0 基盤整備と仕様の補正
+- milestone: v0.1 リポジトリと仕様の土台
 - labels: type:chore, area:repo, security
 - priority: P0
 - size: M
@@ -246,7 +258,7 @@ Roadmap ビューは Start date と Target date で表示し、Milestone でグ�
 - PR で CI が動き、失敗時に main へマージできない
 
 ### P-12 Dependabot を設定する
-- milestone: M0 基盤整備と仕様の補正
+- milestone: v0.1 リポジトリと仕様の土台
 - labels: type:chore, area:repo, security
 - priority: P1
 - size: S
@@ -256,7 +268,7 @@ Roadmap ビューは Start date と Target date で表示し、Milestone でグ�
 - `.github/dependabot.yml` で npm と github-actions の定期更新が動いている（cargo は D-01 で追加する）
 
 ### L-01 テスト用 Host と Host 共通部品を実装する
-- milestone: M1 core: 読み込み・検証・保存
+- milestone: v0.2 ブックの読み込みと保存
 - labels: type:feature, area:core, determinism
 - priority: P0
 - size: M
@@ -274,7 +286,7 @@ Roadmap ビューは Start date と Target date で表示し、Milestone でグ�
 - 同期 SHA-256 が NIST のテストベクタと一致し、Node とブラウザで同じ結果になる
 
 ### L-02 単一ファイル形式の pack / unpack を実装する
-- milestone: M1 core: 読み込み・検証・保存
+- milestone: v0.2 ブックの読み込みと保存
 - labels: type:feature, area:core, determinism
 - priority: P0
 - size: M
@@ -293,7 +305,7 @@ Roadmap ビューは Start date と Target date で表示し、Milestone でグ�
 - `%%` で始まる Markdown 行、`..` を含むパス、`%%end` の欠落をテストしている
 
 ### L-03 メタスキーマによる構造検証を実装する
-- milestone: M1 core: 読み込み・検証・保存
+- milestone: v0.2 ブックの読み込みと保存
 - labels: type:feature, area:core
 - priority: P0
 - size: M
@@ -307,7 +319,7 @@ Roadmap ビューは Start date と Target date で表示し、Milestone でグ�
 - サンプル全ファイルが検証を通り、不正な入力で D01 などの診断が返る
 
 ### L-04 スキーマの読み込みと意味検証（S01〜S06、S09〜S13）を実装する
-- milestone: M1 core: 読み込み・検証・保存
+- milestone: v0.2 ブックの読み込みと保存
 - labels: type:feature, area:core
 - priority: P0
 - size: L
@@ -325,7 +337,7 @@ Roadmap ビューは Start date と Target date で表示し、Milestone でグ�
 - 各コードについて、発生するケースと発生しないケースのテストがある
 
 ### L-05 データの読み込みと構造検証（D01〜D09、D19、D22）を実装する
-- milestone: M1 core: 読み込み・検証・保存
+- milestone: v0.2 ブックの読み込みと保存
 - labels: type:feature, area:core
 - priority: P0
 - size: L
@@ -341,7 +353,7 @@ Roadmap ビューは Start date と Target date で表示し、Milestone でグ�
 - 各コードのテストがあり、サンプルの読み込みで error が 0 件である
 
 ### L-06 値の保存形式と正規化を実装する（基本型）
-- milestone: M1 core: 読み込み・検証・保存
+- milestone: v0.2 ブックの読み込みと保存
 - labels: type:feature, area:core, determinism
 - priority: P0
 - size: L
@@ -359,7 +371,7 @@ Roadmap ビューは Start date と Target date で表示し、Milestone でグ�
 - 型ごとの正規化テストがあり、Node とブラウザで結果が一致する
 
 ### L-07 値の保存形式と正規化を実装する（string の format）
-- milestone: M1 core: 読み込み・検証・保存
+- milestone: v0.2 ブックの読み込みと保存
 - labels: type:feature, area:core, determinism
 - priority: P0
 - size: L
@@ -375,7 +387,7 @@ Roadmap ビューは Start date と Target date で表示し、Milestone でグ�
 - 各 format の受理・拒否・正規化のテストがある
 
 ### L-08 doc パートの読み込みと検証（D18）を実装する
-- milestone: M1 core: 読み込み・検証・保存
+- milestone: v0.2 ブックの読み込みと保存
 - labels: type:feature, area:core, security
 - priority: P1
 - size: S
@@ -385,7 +397,7 @@ Roadmap ビューは Start date と Target date で表示し、Milestone でグ�
 - `docsDir` 外のパス、`..` を含むパス、存在しない本文を D18 として検出する
 
 ### L-09 分数インデックス（orderBetween）と D16 を実装する
-- milestone: M1 core: 読み込み・検証・保存
+- milestone: v0.2 ブックの読み込みと保存
 - labels: type:feature, type:decision, area:core, determinism
 - priority: P0
 - size: M
@@ -399,7 +411,7 @@ Roadmap ビューは Start date と Target date で表示し、Milestone でグ�
 - 兄弟間の `order` 重複を D16 として検出し、id 順で安定させる
 
 ### L-10 serialize と正規化規則を実装する
-- milestone: M1 core: 読み込み・検証・保存
+- milestone: v0.2 ブックの読み込みと保存
 - labels: type:feature, area:core, determinism
 - priority: P0
 - size: M
@@ -418,7 +430,7 @@ Roadmap ビューは Start date と Target date で表示し、Milestone でグ�
 - サンプルの load → serialize が入力と同一バイト列になる
 
 ### L-11 ゴールデンテストの基盤を作る
-- milestone: M1 core: 読み込み・検証・保存
+- milestone: v0.3 式と計算
 - labels: type:test, area:core, determinism
 - priority: P0
 - size: M
@@ -432,7 +444,7 @@ Roadmap ビューは Start date と Target date で表示し、Milestone でグ�
 - CI で両環境のハッシュが一致し、期待値との差分で失敗する
 
 ### L-12 WBS のサンプルワークブックを追加する
-- milestone: M1 core: 読み込み・検証・保存
+- milestone: v0.2 ブックの読み込みと保存
 - labels: type:test, area:spec
 - priority: P1
 - size: S
@@ -445,7 +457,7 @@ Roadmap ビューは Start date と Target date で表示し、Milestone でグ�
 - `examples/wbs/` に workbook / schema / data（3 段以上の Task、whenNoSource: input、wavg、dependsOn、dateOrder 違反の例）と treeGrid の View があり、メタスキーマの検証を通る
 
 ### X-01 式の字句解析と構文解析を実装する
-- milestone: M2 core: 式言語と計算
+- milestone: v0.3 式と計算
 - labels: type:feature, area:core
 - priority: P0
 - size: M
@@ -457,7 +469,7 @@ Roadmap ビューは Start date と Target date で表示し、Milestone でグ�
 - 文法どおりの構文木を生成し、`""` のエスケープ、予約語、式の長さ（4,096 文字）と構文木の深さ（64）の制限をテストしている
 
 ### X-02 式の型検査と参照解決（S07）を実装する
-- milestone: M2 core: 式言語と計算
+- milestone: v0.3 式と計算
 - labels: type:feature, area:core
 - priority: P0
 - size: L
@@ -472,7 +484,7 @@ Roadmap ビューは Start date と Target date で表示し、Milestone でグ�
 - S07 の各ケース（構文エラー、未知の参照・関数、`parent` の誤用、型不整合）のテストがある
 
 ### X-03 decimal の固定小数点演算を実装する
-- milestone: M2 core: 式言語と計算
+- milestone: v0.3 式と計算
 - labels: type:feature, area:core, determinism
 - priority: P0
 - size: M
@@ -482,7 +494,7 @@ Roadmap ビューは Start date と Target date で表示し、Milestone でグ�
 - BigInt による加減乗が正確で、除算・avg・wavg が `scale` への half-up 丸めになることをテストしている
 
 ### X-04 日付・日時の演算と FORMAT を自前で実装する
-- milestone: M2 core: 式言語と計算
+- milestone: v0.3 式と計算
 - labels: type:feature, area:core, determinism
 - priority: P0
 - size: L
@@ -499,7 +511,7 @@ Roadmap ビューは Start date と Target date で表示し、Milestone でグ�
 - うるう年、年度をまたぐ四半期、`fiscalYearLabel: end` のテストがある
 
 ### X-05 関数ライブラリを実装する
-- milestone: M2 core: 式言語と計算
+- milestone: v0.3 式と計算
 - labels: type:feature, area:core, determinism
 - priority: P0
 - size: L
@@ -515,7 +527,7 @@ Roadmap ビューは Start date と Target date で表示し、Milestone でグ�
 - 全関数について、空値を含むケースのテストがある
 
 ### X-06 正規表現の制約を実装する
-- milestone: M2 core: 式言語と計算
+- milestone: v0.3 式と計算
 - labels: type:feature, area:core, security, determinism
 - priority: P0
 - size: M
@@ -530,7 +542,7 @@ Roadmap ビューは Start date と Target date で表示し、Milestone でグ�
 - 破滅的バックトラックを起こすパターンが `parseExpr` で拒否される
 
 ### X-07 評価器と演算ステップ制限（E20）を実装する
-- milestone: M2 core: 式言語と計算
+- milestone: v0.3 式と計算
 - labels: type:feature, area:core, security
 - priority: P0
 - size: M
@@ -541,7 +553,7 @@ Roadmap ビューは Start date と Target date で表示し、Milestone でグ�
 - `evaluate` API が状態を変えない
 
 ### X-08 依存グラフと循環検出（S08）を実装する
-- milestone: M2 core: 式言語と計算
+- milestone: v0.3 式と計算
 - labels: type:feature, area:core
 - priority: P0
 - size: M
@@ -551,7 +563,7 @@ Roadmap ビューは Start date と Target date で表示し、Milestone でグ�
 - rollup・inherit・formula・where から辺を作り、自己再帰型の自己集計を除いて循環を検出する
 
 ### X-09 rollup を実装する
-- milestone: M2 core: 式言語と計算
+- milestone: v0.3 式と計算
 - labels: type:feature, area:core
 - priority: P0
 - size: L
@@ -564,7 +576,7 @@ Roadmap ビューは Start date と Target date で表示し、Milestone でグ�
 - param-sheet の `vlanTotal`、budget の区分合計が期待値になる
 
 ### X-10 inherit を実装する
-- milestone: M2 core: 式言語と計算
+- milestone: v0.3 式と計算
 - labels: type:feature, area:core
 - priority: P0
 - size: M
@@ -577,7 +589,7 @@ Roadmap ビューは Start date と Target date で表示し、Milestone でグ�
 - `fromType`、`Root` へのフォールバック、候補がない場合をテストしている
 
 ### X-11 formula・titleTemplate・ルートノードのフィールドを実装する
-- milestone: M2 core: 式言語と計算
+- milestone: v0.3 式と計算
 - labels: type:feature, area:core
 - priority: P0
 - size: M
@@ -589,7 +601,7 @@ Roadmap ビューは Start date と Target date で表示し、Milestone でグ�
 - `root.fields` と `params` の値を計算・検証している（S13 を含む）
 
 ### X-12 値の検証（D10〜D14、D17）を実装する
-- milestone: M2 core: 式言語と計算
+- milestone: v0.3 式と計算
 - labels: type:feature, area:core
 - priority: P0
 - size: L
@@ -599,7 +611,7 @@ Roadmap ビューは Start date と Target date で表示し、Milestone でグ�
 - 実効値に対する required、unique（3 種類の scope、空値を含む組は対象外）、checks（空の結果は判定しない）、ref の参照先を検証している
 
 ### X-13 実効値と問い合わせ API を実装する
-- milestone: M2 core: 式言語と計算
+- milestone: v0.3 式と計算
 - labels: type:feature, area:core
 - priority: P0
 - size: M
@@ -609,7 +621,7 @@ Roadmap ビューは Start date と Target date で表示し、Milestone でグ�
 - `NodeView.effective` の `source` と `from` が正しく、`getNode` / `getChildren` / `getAncestors` / `search` / `diagnostics` がテストされている
 
 ### O-01 トランザクションの基盤を実装する
-- milestone: M3 core: 変更・Undo・射影
+- milestone: v0.5 Web アプリでの表示
 - labels: type:feature, area:core
 - priority: P0
 - size: M
@@ -619,7 +631,7 @@ Roadmap ビューは Start date と Target date で表示し、Milestone でグ�
 - all-or-nothing の適用、`preview`、`ChangeSet`（records と effective）の生成、E09・E11・E13 をテストしている
 
 ### O-02 DataOp を実装する
-- milestone: M3 core: 変更・Undo・射影
+- milestone: v0.5 Web アプリでの表示
 - labels: type:feature, area:core
 - priority: P0
 - size: L
@@ -634,7 +646,7 @@ Roadmap ビューは Start date と Target date で表示し、Milestone でグ�
 - 拒否と受理の境界（エンジン API 仕様 §6.1 の表）をすべてテストしている
 
 ### O-03 delete の連鎖を実装する
-- milestone: M3 core: 変更・Undo・射影
+- milestone: v0.6 セルの編集
 - labels: type:feature, area:core
 - priority: P0
 - size: M
@@ -645,7 +657,7 @@ Roadmap ビューは Start date と Target date で表示し、Milestone でグ�
 - 削除範囲外からの `restrict` 参照を E05 で拒否する
 
 ### O-04 逆操作（inverse）を生成する
-- milestone: M3 core: 変更・Undo・射影
+- milestone: v0.7 Undo とスキーマ編集
 - labels: type:feature, type:test, area:core, determinism
 - priority: P0
 - size: L
@@ -655,7 +667,7 @@ Roadmap ビューは Start date と Target date で表示し、Milestone でグ�
 - すべての Op について、apply → inverse の apply で serialize が元のバイト列に戻ることをテストしている（自動生成された Op を含む）
 
 ### O-05 ParamOp・MarksOp・ViewOp を実装する
-- milestone: M3 core: 変更・Undo・射影
+- milestone: v0.7 Undo とスキーマ編集
 - labels: type:feature, area:core
 - priority: P0
 - size: M
@@ -665,7 +677,7 @@ Roadmap ビューは Start date と Target date で表示し、Milestone でグ�
 - `patch` の JSON Pointer 相当のパス指定（`undefined` で削除）、marks の `null` での削除をテストしている
 
 ### O-06 SchemaOp を実装する
-- milestone: M3 core: 変更・Undo・射影
+- milestone: v0.7 Undo とスキーマ編集
 - labels: type:feature, area:core
 - priority: P0
 - size: XL
@@ -683,7 +695,7 @@ Roadmap ビューは Start date と Target date で表示し、Milestone でグ�
 - 各 Op の自動生成内容と `preview` の件数をテストしている
 
 ### O-07 View の意味検証（V01〜V15）を実装する
-- milestone: M3 core: 変更・Undo・射影
+- milestone: v0.3 式と計算
 - labels: type:feature, area:core
 - priority: P0
 - size: M
@@ -693,7 +705,7 @@ Roadmap ビューは Start date と Target date で表示し、Milestone でグ�
 - 各コードのテストがあり、error のある View だけが開けない状態になる
 
 ### O-08 射影（treeGrid / treePanel）を実装する
-- milestone: M3 core: 変更・Undo・射影
+- milestone: v0.5 Web アプリでの表示
 - labels: type:feature, area:core
 - priority: P0
 - size: L
@@ -709,7 +721,7 @@ Roadmap ビューは Start date と Target date で表示し、Milestone でグ�
 - param-sheet の 3 つの View で期待どおりの行と列が返る
 
 ### O-09 書式の合成（rules と marks）を実装する
-- milestone: M3 core: 変更・Undo・射影
+- milestone: v0.8 クロス集計と書式
 - labels: type:feature, area:core
 - priority: P1
 - size: M
@@ -719,7 +731,7 @@ Roadmap ビューは Start date と Target date で表示し、Milestone でグ�
 - View 仕様 §8.3 の適用順序、`stop`、参照フィールドを持たない型での非評価をテストしている
 
 ### O-10 crosstab の射影を実装する
-- milestone: M3 core: 変更・Undo・射影
+- milestone: v0.8 クロス集計と書式
 - labels: type:feature, area:core
 - priority: P0
 - size: L
@@ -732,7 +744,7 @@ Roadmap ビューは Start date と Target date で表示し、Milestone でグ�
 - budget の月次・四半期の View が期待値になる
 
 ### O-11 View の計算列（$expr）の射影を実装する
-- milestone: M3 core: 変更・Undo・射影
+- milestone: v0.8 クロス集計と書式
 - labels: type:feature, area:core
 - priority: P1
 - size: M
@@ -742,7 +754,7 @@ Roadmap ビューは Start date と Target date で表示し、Milestone でグ�
 - P-04 で定めた仕様どおりに計算列を表示・ソート・フィルタでき、結果を保存しない
 
 ### R-01 diff を実装する
-- milestone: M4 core: 差分とマージ
+- milestone: v0.9 差分とマージ
 - labels: type:feature, area:core
 - priority: P0
 - size: M
@@ -752,7 +764,7 @@ Roadmap ビューは Start date と Target date で表示し、Milestone でグ�
 - 作成・削除・移動・更新と、変わったパートを返す
 
 ### R-02 reconcile（データと params）を実装する
-- milestone: M4 core: 差分とマージ
+- milestone: v0.9 差分とマージ
 - labels: type:feature, area:core
 - priority: P0
 - size: L
@@ -764,7 +776,7 @@ Roadmap ビューは Start date と Target date で表示し、Milestone でグ�
 - 表の全ケース（field / deleteEdit / moveCycle / doc の衝突、move と order の disk 優先と notes、set と unset の衝突）と、システム項目のマージ規則をテストしている
 
 ### R-03 reconcile（View と marks）を実装する
-- milestone: M4 core: 差分とマージ
+- milestone: v0.9 差分とマージ
 - labels: type:feature, area:core
 - priority: P1
 - size: M
@@ -774,7 +786,7 @@ Roadmap ビューは Start date と Target date で表示し、Milestone でグ�
 - columns は field、rules は id、その他はパスをキーとしたマージと、viewKey / marksKey の衝突をテストしている
 
 ### R-04 スキーマの外部変更と未保存トランザクションの再適用を実装する
-- milestone: M4 core: 差分とマージ
+- milestone: v0.9 差分とマージ
 - labels: type:feature, area:core
 - priority: P0
 - size: L
@@ -784,7 +796,7 @@ Roadmap ビューは Start date と Target date で表示し、Milestone でグ�
 - disk のスキーマを正とし、`unsaved` を順に再適用した結果（applied / rejected）を `schemaReplay` に返す
 
 ### R-05 resolve を実装する
-- milestone: M4 core: 差分とマージ
+- milestone: v0.9 差分とマージ
 - labels: type:feature, area:core
 - priority: P0
 - size: M
@@ -794,7 +806,7 @@ Roadmap ビューは Start date と Target date で表示し、Milestone でグ�
 - 解決がトランザクションとして Undo でき、未知の衝突と未解決での保存要求を E12 で拒否する
 
 ### C-01 CLI 仕様書（別紙）を作成する
-- milestone: M5 CLI
+- milestone: v0.4 CLI
 - labels: type:spec, area:spec, area:cli
 - priority: P0
 - size: M
@@ -810,7 +822,7 @@ validate、fmt（`--strip-actors`）、pack、unpack、export（型ごとのフ�
 - `spec/tsheet-cli-v0.1.md` がマージされている
 
 ### C-02 tsheet-cli の雛形と Node 用 Host を作る
-- milestone: M5 CLI
+- milestone: v0.4 CLI
 - labels: type:feature, area:cli
 - priority: P0
 - size: M
@@ -820,7 +832,7 @@ validate、fmt（`--strip-actors`）、pack、unpack、export（型ごとのフ�
 - フォルダ形式と単一ファイル形式の読み書き、アトミック保存（一時ファイルから置換）、終了コードの共通処理ができている
 
 ### C-03 validate コマンドを実装する
-- milestone: M5 CLI
+- milestone: v0.4 CLI
 - labels: type:feature, area:cli
 - priority: P0
 - size: M
@@ -831,7 +843,7 @@ validate、fmt（`--strip-actors`）、pack、unpack、export（型ごとのフ�
 - pre-commit フックと CI での使用例を README に記載している
 
 ### C-04 fmt・pack・unpack コマンドを実装する
-- milestone: M5 CLI
+- milestone: v0.4 CLI
 - labels: type:feature, area:cli
 - priority: P0
 - size: M
@@ -841,7 +853,7 @@ validate、fmt（`--strip-actors`）、pack、unpack、export（型ごとのフ�
 - `fmt --strip-actors` が識別子を除いた複製を作り、pack / unpack が往復で一致する
 
 ### C-05 export コマンドを実装する
-- milestone: M5 CLI
+- milestone: v0.4 CLI
 - labels: type:feature, type:decision, area:cli
 - priority: P1
 - size: L
@@ -854,7 +866,7 @@ validate、fmt（`--strip-actors`）、pack、unpack、export（型ごとのフ�
 - `path`・`id`・`parentId` 列を含む型ごとの出力と、単一の横長テーブルの出力を、budget と param-sheet で確認している
 
 ### C-06 diff コマンドを実装する
-- milestone: M5 CLI
+- milestone: v0.9 差分とマージ
 - labels: type:feature, area:cli
 - priority: P1
 - size: S
@@ -864,7 +876,7 @@ validate、fmt（`--strip-actors`）、pack、unpack、export（型ごとのフ�
 - 2 つのワークブック（またはファイル）のレコード単位の差分を表示する
 
 ### C-07 merge コマンド（Git マージドライバー）を実装する
-- milestone: M5 CLI
+- milestone: v0.9 差分とマージ
 - labels: type:feature, area:cli
 - priority: P1
 - size: M
@@ -875,7 +887,7 @@ validate、fmt（`--strip-actors`）、pack、unpack、export（型ごとのフ�
 - `.gitattributes` と `git config` の設定手順を README に記載している
 
 ### C-08 Op・Transaction・Message の JSON Schema を型定義から生成する
-- milestone: M5 CLI
+- milestone: v0.7 Undo とスキーマ編集
 - labels: type:feature, area:core, area:cli
 - priority: P2
 - size: M
@@ -885,7 +897,7 @@ validate、fmt（`--strip-actors`）、pack、unpack、export（型ごとのフ�
 - 型定義から生成した JSON Schema で、CLI の入力を検証できる
 
 ### W-01 witree アプリの雛形を作る
-- milestone: M6 Web アプリ
+- milestone: v0.5 Web アプリでの表示
 - labels: type:feature, area:web
 - priority: P0
 - size: M
@@ -895,7 +907,7 @@ validate、fmt（`--strip-actors`）、pack、unpack、export（型ごとのフ�
 - React、TanStack Table / Virtual を導入し、`apps/witree` が開発サーバーで起動する
 
 ### W-02 Worker ブリッジを実装する
-- milestone: M6 Web アプリ
+- milestone: v0.5 Web アプリでの表示
 - labels: type:feature, area:web, area:core
 - priority: P0
 - size: M
@@ -907,7 +919,7 @@ validate、fmt（`--strip-actors`）、pack、unpack、export（型ごとのフ�
 - リクエスト ID 付きの直列処理、`changes` / `diagnostics` / `progress` イベント、大きな PartMap の Transferable での受け渡しを実装している
 
 ### W-03 Web 版の Host とファイルアクセスを実装する
-- milestone: M6 Web アプリ
+- milestone: v0.5 Web アプリでの表示
 - labels: type:feature, type:decision, area:web
 - priority: P0
 - size: M
@@ -920,17 +932,17 @@ validate、fmt（`--strip-actors`）、pack、unpack、export（型ごとのフ�
 - 決定内容を記録し、フォルダ形式と単一ファイル形式を開いて保存できる
 
 ### W-04 treeGrid ビューを実装する
-- milestone: M6 Web アプリ
+- milestone: v0.5 Web アプリでの表示
 - labels: type:feature, area:web
 - priority: P0
 - size: XL
-- depends: W-02, O-08
+- depends: W-02, O-08, O-02
 
 **完了条件**
 - 仮想スクロール、展開と折りたたみ、Tab / Shift+Tab によるインデント・アウトデント、Enter による兄弟の追加、該当しない列の灰色表示、ドラッグによる並び替え（sort 中は無効）ができる
 
 ### W-05 セルの編集と入力を実装する
-- milestone: M6 Web アプリ
+- milestone: v0.6 セルの編集
 - labels: type:feature, area:web
 - priority: P0
 - size: L
@@ -940,7 +952,7 @@ validate、fmt（`--strip-actors`）、pack、unpack、export（型ごとのフ�
 - 型ごとの入力部品、継承値と計算値の見た目の区別、「未設定に戻す」（Delete）と「空にする」の区別、D10 のセルの強調表示ができる
 
 ### W-06 treePanel ビューを実装する
-- milestone: M6 Web アプリ
+- milestone: v0.6 セルの編集
 - labels: type:feature, area:web
 - priority: P0
 - size: L
@@ -950,7 +962,7 @@ validate、fmt（`--strip-actors`）、pack、unpack、export（型ごとのフ�
 - 左のツリー、右パネルの Key-Value（`cardinality: one` の子を含む）、`many` の子の表を、param-sheet の device View で操作できる
 
 ### W-07 crosstab ビューを実装する
-- milestone: M6 Web アプリ
+- milestone: v0.8 クロス集計と書式
 - labels: type:feature, area:web
 - priority: P0
 - size: L
@@ -960,7 +972,7 @@ validate、fmt（`--strip-actors`）、pack、unpack、export（型ごとのフ�
 - 空セルへの入力でノードを作成し、2 件以上のセルは編集不可と表示し、合計行と合計列を表示する
 
 ### W-08 Undo / Redo を実装する
-- milestone: M6 Web アプリ
+- milestone: v0.7 Undo とスキーマ編集
 - labels: type:feature, area:web
 - priority: P0
 - size: M
@@ -970,7 +982,7 @@ validate、fmt（`--strip-actors`）、pack、unpack、export（型ごとのフ�
 - 自動保存後も履歴を遡れ、E08 で拒否された履歴を飛ばして利用者に通知する
 
 ### W-09 診断パネルと読み取り専用状態を表示する
-- milestone: M6 Web アプリ
+- milestone: v0.5 Web アプリでの表示
 - labels: type:feature, area:web
 - priority: P0
 - size: M
@@ -980,7 +992,7 @@ validate、fmt（`--strip-actors`）、pack、unpack、export（型ごとのフ�
 - 診断の一覧から該当セルへ移動でき、読み取り専用の理由を表示する
 
 ### W-10 View の操作と編集を実装する
-- milestone: M6 Web アプリ
+- milestone: v0.8 クロス集計と書式
 - labels: type:feature, area:web
 - priority: P1
 - size: L
@@ -990,7 +1002,7 @@ validate、fmt（`--strip-actors`）、pack、unpack、export（型ごとのフ�
 - 列幅・列順・表示と非表示・ソート・フィルタ・条件付き書式を操作し、共有定義として保存できる。式は `parseExpr` で即時検証する
 
 ### W-11 スキーマ編集 UI を実装する
-- milestone: M6 Web アプリ
+- milestone: v0.7 Undo とスキーマ編集
 - labels: type:feature, area:web
 - priority: P0
 - size: XL
@@ -1000,7 +1012,7 @@ validate、fmt（`--strip-actors`）、pack、unpack、export（型ごとのフ�
 - 型・フィールド・子ルール・制約・列挙を編集でき、破壊的な変更の前に `preview` で影響件数を確認できる
 
 ### W-12 手動書式とセルのメモを実装する
-- milestone: M6 Web アプリ
+- milestone: v0.8 クロス集計と書式
 - labels: type:feature, area:web
 - priority: P1
 - size: M
@@ -1010,7 +1022,7 @@ validate、fmt（`--strip-actors`）、pack、unpack、export（型ごとのフ�
 - レコード単位とセル単位の書式・メモ・行高を設定できる
 
 ### W-13 個人状態と利用者設定を実装する
-- milestone: M6 Web アプリ
+- milestone: v0.8 クロス集計と書式
 - labels: type:feature, area:web, security
 - priority: P1
 - size: M
@@ -1021,7 +1033,7 @@ validate、fmt（`--strip-actors`）、pack、unpack、export（型ごとのフ�
 - 利用者識別子の設定と、ワークブックの `privacy.recordActors` の切り替えができる
 
 ### D-01 Tauri 2 の雛形と Rust 側のファイル操作を実装する
-- milestone: M7 デスクトップアプリ
+- milestone: v0.10 デスクトップアプリ
 - labels: type:feature, area:desktop
 - priority: P0
 - size: L
@@ -1032,7 +1044,7 @@ validate、fmt（`--strip-actors`）、pack、unpack、export（型ごとのフ�
 - Dependabot に cargo を追加している
 
 ### D-02 ロックファイルを実装する
-- milestone: M7 デスクトップアプリ
+- milestone: v0.10 デスクトップアプリ
 - labels: type:feature, type:decision, area:desktop
 - priority: P0
 - size: M
@@ -1045,7 +1057,7 @@ validate、fmt（`--strip-actors`）、pack、unpack、export（型ごとのフ�
 - 多重オープンを防ぎ、異常終了後のロックを利用者が解除できる
 
 ### D-03 自動保存とスナップショットを実装する
-- milestone: M7 デスクトップアプリ
+- milestone: v0.10 デスクトップアプリ
 - labels: type:feature, area:desktop
 - priority: P0
 - size: M
@@ -1055,7 +1067,7 @@ validate、fmt（`--strip-actors`）、pack、unpack、export（型ごとのフ�
 - 直近数版のスナップショットを保持し（保持数は設定で変更可）、`diff` で比較して復元できる
 
 ### D-04 外部変更の検出と取り込みを実装する
-- milestone: M7 デスクトップアプリ
+- milestone: v0.10 デスクトップアプリ
 - labels: type:feature, area:desktop
 - priority: P0
 - size: L
@@ -1065,7 +1077,7 @@ validate、fmt（`--strip-actors`）、pack、unpack、export（型ごとのフ�
 - `contentHash` で外部変更を検出し、衝突がなければ自動で取り込み、衝突があれば解決画面を表示する。解決まで保存を止め、D22 のファイルは読み取り専用で開く
 
 ### D-05 ファイルサイズの警告と形式の変換を実装する
-- milestone: M7 デスクトップアプリ
+- milestone: v0.10 デスクトップアプリ
 - labels: type:feature, area:desktop
 - priority: P1
 - size: S
@@ -1075,7 +1087,7 @@ validate、fmt（`--strip-actors`）、pack、unpack、export（型ごとのフ�
 - 20 MB で警告し、50 MB でフォルダ形式への変換を案内する。単一ファイル形式とフォルダ形式を相互に変換できる
 
 ### D-06 Tauri のセキュリティ設定と配布方法を決める
-- milestone: M7 デスクトップアプリ
+- milestone: v0.10 デスクトップアプリ
 - labels: type:decision, area:desktop, security
 - priority: P1
 - size: M
@@ -1085,7 +1097,7 @@ validate、fmt（`--strip-actors`）、pack、unpack、export（型ごとのフ�
 - capabilities と CSP を最小限にし、配布形式とコード署名の方針を記録している
 
 ### E-01 パラメータシートで業務評価する
-- milestone: M8 業務評価と v0.1.0 リリース
+- milestone: v0.11 MVP 評価
 - labels: type:test, area:web
 - priority: P0
 - size: L
@@ -1095,7 +1107,7 @@ validate、fmt（`--strip-actors`）、pack、unpack、export（型ごとのフ�
 - 実際のパラメータシートを移行して使い、課題を Issue として起票している
 
 ### E-02 WBS で業務評価する
-- milestone: M8 業務評価と v0.1.0 リリース
+- milestone: v0.11 MVP 評価
 - labels: type:test, area:web
 - priority: P0
 - size: L
@@ -1105,7 +1117,7 @@ validate、fmt（`--strip-actors`）、pack、unpack、export（型ごとのフ�
 - 実際の WBS を移行して使い、課題を Issue として起票している（ガント表示の要否もここで判断材料を集める）
 
 ### E-03 月次予算で業務評価する
-- milestone: M8 業務評価と v0.1.0 リリース
+- milestone: v0.11 MVP 評価
 - labels: type:test, area:web
 - priority: P0
 - size: L
@@ -1115,7 +1127,7 @@ validate、fmt（`--strip-actors`）、pack、unpack、export（型ごとのフ�
 - 実際の予算表を移行して使い、Power Query での取り込みを含めて課題を Issue として起票している
 
 ### E-04 性能を確認する
-- milestone: M8 業務評価と v0.1.0 リリース
+- milestone: v0.11 MVP 評価
 - labels: type:test, area:core, area:web
 - priority: P1
 - size: M
@@ -1124,12 +1136,31 @@ validate、fmt（`--strip-actors`）、pack、unpack、export（型ごとのフ�
 **完了条件**
 - 20 MB 規模のワークブックで、load・全体再計算・project・apply の所要時間を計測し、差分再計算の要否を判断している
 
-### E-05 v0.1.0 のリリース準備をする
-- milestone: M8 業務評価と v0.1.0 リリース
+### E-05 v1.0 のリリース準備をする
+- milestone: v1.0 製品リリース
 - labels: type:chore, type:docs, area:repo
 - priority: P0
 - size: M
-- depends: E-01, E-02, E-03
+- depends: E-01, E-02, E-03, E-06
 
 **完了条件**
 - CHANGELOG と CONTRIBUTING を追加し、仕様書のステータスを更新し、Issue と PR の受付方針（Collaborators only の継続可否）を見直している
+
+### E-06 MVP の評価結果をまとめ、v1.0 に進むかを決める
+- milestone: v0.11 MVP 評価
+- labels: type:decision, area:repo
+- priority: P0
+- size: S
+- depends: E-01, E-02, E-03, E-04
+
+**概要**
+MVP の業務評価（E-01〜E-03）と性能の確認（E-04）の結果をまとめ、v1.0（製品リリース）に進むかを決める。
+
+**対応**
+- 評価で起票した課題を整理し、製品に必要な機能の不足を一覧にする
+- 必要な機能がそろったと確証できたら v1.0 に進む
+- 機能が足りなければ、v0.12 以降のマイルストーンを作って Issue を割り当て、開発を続ける
+
+**完了条件**
+- 不足している機能の一覧と、v1.0 に進むかどうかの決定が記録されている
+- 進まない場合は、v0.12 以降のマイルストーンと Issue ができている
