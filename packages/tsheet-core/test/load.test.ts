@@ -602,6 +602,80 @@ describe("D10（保存値の型・制約）", () => {
   });
 });
 
+describe("D15（スキーマにないフィールド）", () => {
+  // Site に計算フィールドと doc を足したスキーマ。
+  const schema = {
+    ...SCHEMA,
+    types: {
+      ...SCHEMA.types,
+      Site: {
+        ...SCHEMA.types.Site,
+        fields: { name: { type: "string" }, label: { type: "string", formula: "name" }, notes: { type: "doc" } },
+      },
+    },
+  };
+  const site = (values: Record<string, unknown>): Rec[] => [rec(1, "Site", null, "a0", { values }), ...VALID.slice(1)];
+
+  test("レコードのフィールドごとに 1 件の warning を、入力の順で報告する", () => {
+    const records = [...site({ zzz: 1, name: "x", aaa: null }), rec(6, "Task", 2, "b0", { values: { zzz: ["a"] } })];
+    const w = loaded(workbook({ schema, records }));
+    const d15 = ofCode(w, "D15");
+    expect(d15.map((d) => [d.severity, d.at, d.detail])).toEqual([
+      ["warning", { node: id(1), field: "zzz", part: "data.jsonl", line: 1 }, { reason: "unknownField", value: 1 }],
+      ["warning", { node: id(1), field: "aaa", part: "data.jsonl", line: 1 }, { reason: "unknownField", value: null }],
+      ["warning", { node: id(6), field: "zzz", part: "data.jsonl", line: 6 }, { reason: "unknownField", value: ["a"] }],
+    ]);
+  });
+
+  test("値を書き換えず、読み取り専用にもしない", () => {
+    const values = { extra: "", name: "x" };
+    const w = loaded(workbook({ schema, records: site(values) }));
+    expect(ofCode(w, "D15")).toHaveLength(1);
+    expect(w.nodes[0]?.values).toEqual(values);
+    expect(w.readOnly).toBe(false);
+  });
+
+  test("Object.prototype にある名前のキーも対象にする", () => {
+    const w = loaded(workbook({ schema, records: site({ constructor: 1, toString: 2 }) }));
+    expect(ofCode(w, "D15").map((d) => d.at?.field)).toEqual(["constructor", "toString"]);
+  });
+
+  test("D10 の後、D18 の前に並ぶ", () => {
+    const w = loaded(workbook({ schema, records: site({ extra: 1, name: 1, notes: "docs/none.md" }) }));
+    expect(codesOf(w.diagnostics).filter((c) => c !== "D20")).toEqual(["D10", "D15", "D18"]);
+  });
+
+  test("定義のあるフィールドは、計算フィールドの保存値を含めて対象外", () => {
+    const w = loaded(workbook({ schema, records: site({ name: "x", label: "y" }) }));
+    expect(ofCode(w, "D15")).toEqual([]);
+  });
+
+  test("スキーマにない型のレコードは D03 だけ", () => {
+    const w = loaded(workbook({ schema, records: [...VALID, rec(9, "Nope", null, "b0", { values: { extra: 1 } })] }));
+    expect(codesOf(w.diagnostics)).toEqual(["D03"]);
+  });
+
+  test("params の未知のキーは S13 だけ", () => {
+    const w = loaded(workbook({ schema, manifest: { ...MANIFEST, params: { fy: 2026, extra: 1 } } }));
+    expect(codesOf(w.diagnostics)).toEqual(["S13"]);
+  });
+
+  test("id が重複したレコードは最初のものだけを検査する", () => {
+    const w = loaded(workbook({ schema, records: [...VALID, rec(1, "Site", null, "a1", { values: { extra: 1 } })] }));
+    expect(ofCode(w, "D02")).toHaveLength(1);
+    expect(ofCode(w, "D15")).toEqual([]);
+  });
+
+  test("スキーマを読めないときは検査しない", () => {
+    const w = loaded(workbook({ schema: { specVersion: "0.1" }, records: site({ extra: 1 }) }));
+    expect(ofCode(w, "D15")).toEqual([]);
+  });
+
+  test.each(EXAMPLES)("サンプルの %s には出ない", (name) => {
+    expect(ofCode(loaded(exampleParts(name)), "D15")).toEqual([]);
+  });
+});
+
 describe("D18（doc のパス）", () => {
   // ルートと Site に doc フィールドを足したスキーマ。
   const schemaWithDoc = (): unknown => ({
