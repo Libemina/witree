@@ -7,6 +7,8 @@
 //  - `bias`：除算で切り捨てた向き。真の値は `value` より bias の向きにわずかにずれている（0 なら正確）。
 //    最後の丸め（roundDecimalValue）で、ちょうど半分に見える値を正しい側に丸めるために使う。
 import type { Value } from "../api.ts";
+import { compareCodePoints } from "../compare.ts";
+import { isValidDate, parseDateTime } from "../datetime.ts";
 import { formatDecimal, parseDecimal, rescale, toNumber, type Decimal } from "../decimal.ts";
 import type { ExprType } from "../expr/functions.ts";
 import type { FieldDef } from "../schema/model.ts";
@@ -156,5 +158,41 @@ export function fromFieldValue(field: FieldDef, value: Value | undefined): RtVal
       return typeof value === "string" ? str(value) : null;
     case "doc":
       return null;
+  }
+}
+
+/** fromFieldValue と同じだが、実在しない日付・読めない日時も空にする（rollup の集計と unique の比較で使う）。 */
+export function readableValue(field: FieldDef, value: Value | undefined): RtValue {
+  const v = fromFieldValue(field, value);
+  if (v?.type === "date" && !isValidDate(v.value)) return null;
+  if (v?.type === "datetime" && parseDateTime(v.value) === undefined) return null;
+  return v;
+}
+
+/** 比較演算子 `=` で等しい値が同じになるキー。 */
+export function distinctKey(v: Exclude<RtValue, null>): string {
+  switch (v.type) {
+    case "number":
+      return `n:${numberText(v.value)}`;
+    case "decimal": {
+      // 末尾の 0 を除いて、1.0 と 1.00 を同じにする。
+      let { units, scale } = v.value;
+      while (scale > 0 && units % 10n === 0n) {
+        units /= 10n;
+        scale -= 1;
+      }
+      return `d:${units.toString()}e-${String(scale)}`;
+    }
+    case "datetime": {
+      const t = parseDateTime(v.value);
+      return t === undefined ? `t:${v.value}` : `t:${String(t.minute)}:${String(t.second)}.${t.fraction}`;
+    }
+    case "boolean":
+      return v.value ? "b:1" : "b:0";
+    case "string":
+    case "date":
+      return `s:${v.value}`;
+    case "list":
+      return `l:${[...v.value].sort(compareCodePoints).join("\u0000")}`;
   }
 }

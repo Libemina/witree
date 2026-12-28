@@ -29,9 +29,7 @@
 //
 // rollup のフィールドの保存値は、`whenNoSource: "input"` で対象ノードが無いときだけ使う。
 import type { ExprContext, Value } from "../api.ts";
-import { compareCodePoints } from "../compare.ts";
 import { formatDecimal, toNumber, avg as decimalAvg, sum as decimalSum, wavg as decimalWavg, type Decimal } from "../decimal.ts";
-import { isValidDate, parseDateTime } from "../datetime.ts";
 import type { CallNode, ExprNode } from "../expr/ast.ts";
 import { checkExpressionIn } from "../expr/check.ts";
 import type { ExprType } from "../expr/functions.ts";
@@ -41,7 +39,7 @@ import { evaluateAst } from "./expr-eval.ts";
 import { storedValue, type InstanceNode } from "./instance.ts";
 import { compareValues } from "./operators.ts";
 import { createRefs, nodeContext } from "./refs.ts";
-import { fromFieldValue, num, numberText, type BooleanValue, type NumericValue, type RtValue } from "./value.ts";
+import { distinctKey, num, numberText, readableValue, type BooleanValue, type NumericValue, type RtValue } from "./value.ts";
 
 type RollupDef = Extract<Computed, { kind: "rollup" }>;
 
@@ -151,10 +149,7 @@ function sourceValue(ctx: EvalContext, node: InstanceNode, field: string): RtVal
   const def = ctx.model.typeIndex.get(node.type)?.fieldIndex.get(field);
   const r = ctx.effective(node.id, field);
   if (def === undefined || r === undefined) return null;
-  const v = fromFieldValue(def, r.value);
-  if (v?.type === "date" && !isValidDate(v.value)) return null;
-  if (v?.type === "datetime" && parseDateTime(v.value) === undefined) return null;
-  return v;
+  return readableValue(def, r.value);
 }
 
 function aggregate(ctx: EvalContext, def: FieldDef, rollup: RollupDef, targets: readonly InstanceNode[]): RtValue {
@@ -273,34 +268,6 @@ function countDistinct(values: readonly RtValue[]): number {
     keys.add(distinctKey(v));
   }
   return keys.size;
-}
-
-/** 比較演算子 `=` で等しい値が同じになるキー。 */
-function distinctKey(v: Exclude<RtValue, null>): string {
-  switch (v.type) {
-    case "number":
-      return `n:${numberText(v.value)}`;
-    case "decimal": {
-      // 末尾の 0 を除いて、1.0 と 1.00 を同じにする。
-      let { units, scale } = v.value;
-      while (scale > 0 && units % 10n === 0n) {
-        units /= 10n;
-        scale -= 1;
-      }
-      return `d:${units.toString()}e-${String(scale)}`;
-    }
-    case "datetime": {
-      const t = parseDateTime(v.value);
-      return t === undefined ? `t:${v.value}` : `t:${String(t.minute)}:${String(t.second)}.${t.fraction}`;
-    }
-    case "boolean":
-      return v.value ? "b:1" : "b:0";
-    case "string":
-    case "date":
-      return `s:${v.value}`;
-    case "list":
-      return `l:${[...v.value].sort(compareCodePoints).join("\u0000")}`;
-  }
 }
 
 function asNumber(v: NumericValue): number {
