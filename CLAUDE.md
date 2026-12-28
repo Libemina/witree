@@ -40,3 +40,4 @@ pnpm generate     # meta/ のメタスキーマから検証関数を再生成（
 - 版の Issue がすべて終わったら、package.json の版を上げ（v0.3 なら `0.3.0`）、`release/v0.n` から main へ PR を出す。マージコミットでマージし、main にタグ `v0.n` を付けてマイルストーンを閉じる。
 - リリース後の不具合の修正や範囲内の仕様変更は、子番号のマイルストーンとブランチ（例：v0.3.1、`release/v0.3.1`）で扱う。
 - Dependabot の PR は main に向ける。main に入った変更は、作業中の `release/v0.n` に PR で取り込む。
+- Dependabot の PR は溜めずに取り込む。セキュリティ更新が `security_update_not_possible` で失敗したら、間接依存なので手動で上げる。親パッケージの範囲内なら `pnpm update -r <名前> --config.minimum-release-age=10080`（公開から7日未満の版を除く）、範囲外なら親を上げる。`pnpm audit` が0件になることを確かめる。
