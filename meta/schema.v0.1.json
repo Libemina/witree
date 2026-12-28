@@ -445,6 +445,10 @@
                   "clear"
                 ],
                 "default": "restrict"
+              },
+              "acyclic": {
+                "type": "boolean",
+                "default": false
               }
             }
           }

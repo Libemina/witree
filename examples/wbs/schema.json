@@ -90,7 +90,8 @@
             "Task"
           ],
           "multiple": true,
-          "onDelete": "clear"
+          "onDelete": "clear",
+          "acyclic": true
         }
       },
       "children": {
