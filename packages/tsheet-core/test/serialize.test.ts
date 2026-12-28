@@ -139,6 +139,14 @@ describe("data.jsonl の正規化（本体仕様 §11.1）", () => {
     );
   });
 
+  test("スキーマにないフィールド（D15）の値は serialize 後も残り、読み直しても同じ D15 が出る", () => {
+    const w = load(workbook(line(item(A, { aaa: { b: "", a: 1 }, name: "x", zzz: null })) + "\n"));
+    expect(codes(w.diagnostics, "D15").map((d) => d.at?.field)).toEqual(["aaa", "zzz"]);
+    const again = load(serializeWorkbook(w));
+    expect(again.nodes[0]?.values).toEqual({ aaa: { b: "", a: 1 }, name: "x", zzz: null });
+    expect(codes(again.diagnostics, "D15")).toEqual(codes(w.diagnostics, "D15"));
+  });
+
   test("rollup と formula の保存値は書き出さず、whenNoSource: input と継承の入力値は書き出す", () => {
     const data = line(item(A, { total: 3, twice: 4, manual: 5, inherited: "v" })) + "\n";
     const out = serializeWorkbook(load(workbook(data)))["data.jsonl"];
