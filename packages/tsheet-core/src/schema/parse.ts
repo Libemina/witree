@@ -158,6 +158,7 @@ function parseField(id: FieldId, owner: ContainerName, index: number, raw: Raw, 
           target: (raw["target"] as unknown[]).map(String),
           multiple: optBoolean(raw, "multiple") === true,
           onDelete: (optString(raw, "onDelete") as "restrict" | "clear" | undefined) ?? "restrict",
+          acyclic: optBoolean(raw, "acyclic") === true,
         },
         {},
       );

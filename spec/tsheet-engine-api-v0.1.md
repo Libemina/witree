@@ -40,7 +40,7 @@ CLI（Node）  ──直接呼び出し──▶  tsheet-core          ◀──
 
 | メソッド | 内容 |
 |---|---|
-| `load(parts, opts?)` | パートを解析し、スキーマの意味検証（S 系）、データの構造検証（D01〜D09、D19、D22、D24）、実効値の計算、値の検証（D10〜D18、D20、D23）、View の検証（V 系）を行う。`readOnly` の条件は本体仕様 §12 に従う（S 系 error、schemaVersion 不一致、コンフリクトマーカー、単一ファイルの途切れ）。単一ファイルから開くときは、Host が `unpack` の `parts` と `diagnostics` をそれぞれ `parts` と `opts.unpackDiagnostics` に渡す。`unpackDiagnostics` に D21 が 1 件でもあれば、単一ファイルの途切れ（構造不正）として読み取り専用で開き（`readOnlyReason: "truncated"`）、その診断を `LoadResult.diagnostics` に含める。`workbook.json` に D24（欠落を含む）がある場合は開けず、`ok: false` を返す（下記） |
+| `load(parts, opts?)` | パートを解析し、スキーマの意味検証（S 系）、データの構造検証（D01〜D09、D19、D22、D24）、実効値の計算、値の検証（D10〜D18、D20、D23、D25）、View の検証（V 系）を行う。`readOnly` の条件は本体仕様 §12 に従う（S 系 error、schemaVersion 不一致、コンフリクトマーカー、単一ファイルの途切れ）。単一ファイルから開くときは、Host が `unpack` の `parts` と `diagnostics` をそれぞれ `parts` と `opts.unpackDiagnostics` に渡す。`unpackDiagnostics` に D21 が 1 件でもあれば、単一ファイルの途切れ（構造不正）として読み取り専用で開き（`readOnlyReason: "truncated"`）、その診断を `LoadResult.diagnostics` に含める。`workbook.json` に D24（欠落を含む）がある場合は開けず、`ok: false` を返す（下記） |
 | `serialize()` | 正規化済みの `PartMap` を返す（本体仕様 §11.1、View仕様 §10）。doc の本文、`params` を含む `workbook.json` も含む |
 | `contentHash()` | `serialize()` 結果全体のハッシュ（正規形は下記）。Host は保存時にこれを記録し、外部変更の検出に使う |
 
@@ -104,7 +104,7 @@ Op は「選択中の行の下」「最後の兄弟の後ろ」のような相�
 | E05 `onDelete: "restrict"` の ref に参照されているノードの削除 | D14 ref の参照先が存在しない（参照先の削除後に残るのは E05 で防ぐが、外部変更で起こりうる） |
 | E06 計算フィールド（rollup / formula）への `set`（`whenNoSource: "input"` の入力可能な状態を除く） | D17 子があるため入力値が無視される |
 | E07 予約語・不正な識別子・型名 `Root` の定義 | V 系（View の参照切れは受理し、View を開けない状態として報告） |
-| E08 `id` の重複作成、存在しないノードへの操作 | |
+| E08 `id` の重複作成、存在しないノードへの操作 | D25 `acyclic: true` の ref の循環（自己参照を含む） |
 | E09 `schemaVersion` 不一致・読み取り専用状態での変更 | |
 | E10 doc 以外への `setDoc`、doc への `set` | |
 

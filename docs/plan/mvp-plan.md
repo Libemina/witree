@@ -609,6 +609,7 @@ Roadmap ビューは Start date と Target date で表示し、Milestone でグ�
 
 **完了条件**
 - 実効値に対する required、unique（3 種類の scope、空値を含む組は対象外）、checks（空の結果は判定しない）、ref の参照先を検証している
+- `acyclic: true` の ref の循環（D25、#100 で実装した `refCycleDiagnostics`）を値の検証に組み込んでいる
 
 ### X-13 実効値と問い合わせ API を実装する
 - milestone: v0.3 式と計算

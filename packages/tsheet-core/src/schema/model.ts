@@ -98,7 +98,14 @@ export type FieldDef = FieldBase &
         /** 解決済みのコピー（`values` の直接指定、または `enumRef` の参照先）。`enumRef` が未定義のときだけ無い。 */
         values?: readonly EnumValue[];
       }
-    | { type: "ref"; target: readonly TypeName[]; multiple: boolean; onDelete: "restrict" | "clear" }
+    | {
+        type: "ref";
+        target: readonly TypeName[];
+        multiple: boolean;
+        onDelete: "restrict" | "clear";
+        /** 参照の循環を許さない（§6.5。D25 の検査の対象）。 */
+        acyclic: boolean;
+      }
     | { type: "doc" }
   );
 

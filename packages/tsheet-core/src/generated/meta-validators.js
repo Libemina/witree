@@ -429,7 +429,7 @@ return errors === 0;
 validate20.evaluated = {"props":true,"dynamicProps":false,"dynamicItems":false};
 
 export const schema = validate21;
-const schema32 = {"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"urn:tsheet:meta:schema:0.1","title":"tsheet形式スキーマ定義 v0.1","description":"schema.json の構造検証用。参照解決・型整合・循環などの意味検証は仕様書 §12 の S 系診断で行う。","type":"object","required":["specVersion","schemaVersion","root","types"],"properties":{"$schema":{"type":"string"},"specVersion":{"const":"0.1"},"schemaVersion":{"type":"integer","minimum":1},"id":{"$ref":"#/$defs/identifier"},"title":{"type":"string"},"description":{"type":"string"},"enums":{"type":"object","propertyNames":{"$ref":"#/$defs/identifier"},"additionalProperties":{"$ref":"#/$defs/enumValues"}},"root":{"type":"object","required":["children"],"properties":{"children":{"$ref":"#/$defs/childRules"},"fields":{"type":"object","propertyNames":{"$ref":"#/$defs/identifier"},"additionalProperties":{"$ref":"#/$defs/fieldDef"},"description":"ワークブック全体の設定値（ルートノードのフィールド）。値は workbook.json の params に置く。inherit は指定不可（意味検証 S13）"}},"additionalProperties":false},"types":{"type":"object","minProperties":1,"propertyNames":{"$ref":"#/$defs/typeName"},"additionalProperties":{"$ref":"#/$defs/typeDef"}}},"additionalProperties":false,"$defs":{"identifier":{"description":"フィールドID・列挙ID・チェックID。小文字始まり。予約語 parent / root は意味検証で禁止。","type":"string","pattern":"^[a-z][A-Za-z0-9_]{0,63}$"},"typeName":{"description":"型名。大文字始まり。","type":"string","pattern":"^[A-Z][A-Za-z0-9_]{0,63}$"},"expression":{"description":"式言語（仕様書 §10）の式。","type":"string","minLength":1},"decimalString":{"type":"string","pattern":"^-?(0|[1-9][0-9]*)(\\.[0-9]+)?$"},"childRules":{"type":"object","minProperties":1,"propertyNames":{"$ref":"#/$defs/typeName"},"additionalProperties":{"$ref":"#/$defs/childRule"}},"childRule":{"type":"object","required":["cardinality"],"properties":{"cardinality":{"enum":["one","many"]},"required":{"type":"boolean","default":false}},"additionalProperties":false},"typeDef":{"type":"object","required":["fields"],"properties":{"label":{"type":"string"},"description":{"type":"string"},"titleTemplate":{"type":"string"},"fields":{"type":"object","propertyNames":{"$ref":"#/$defs/identifier"},"additionalProperties":{"$ref":"#/$defs/fieldDef"}},"children":{"$ref":"#/$defs/childRules"},"maxDepth":{"type":"integer","minimum":1},"unique":{"type":"array","items":{"$ref":"#/$defs/uniqueRule"}},"checks":{"type":"array","items":{"$ref":"#/$defs/checkRule"}}},"additionalProperties":false},"fieldDef":{"type":"object","required":["type"],"properties":{"type":{"enum":["string","number","decimal","boolean","date","datetime","enum","ref","doc"]},"label":{"type":"string"},"description":{"type":"string"},"required":{"type":"boolean","default":false},"default":true,"rollup":{"$ref":"#/$defs/rollup"},"inherit":{"$ref":"#/$defs/inherit"},"formula":{"$ref":"#/$defs/expression"}},"allOf":[{"$comment":"rollup / inherit / formula は同時に指定できない","not":{"anyOf":[{"required":["rollup","inherit"]},{"required":["rollup","formula"]},{"required":["inherit","formula"]}]}},{"$comment":"formula フィールドは入力を持たないため required / default を指定できない","if":{"required":["formula"]},"then":{"not":{"anyOf":[{"required":["required"]},{"required":["default"]}]}}},{"if":{"properties":{"type":{"const":"string"}}},"then":{"properties":{"format":{"enum":["hostname","fqdn","host","ipv4","ipv6","cidr","mac","email","uri"]},"pattern":{"type":"string","format":"regex"},"patternFlags":{"description":"pattern のフラグ（i / s / u の組み合わせ）。重複や正規表現の制約は意味検証 S15 で行う","type":"string","pattern":"^[isu]*$"},"minLength":{"type":"integer","minimum":0},"maxLength":{"type":"integer","minimum":1},"multiline":{"type":"boolean"}}}},{"if":{"properties":{"type":{"const":"number"}}},"then":{"properties":{"integer":{"type":"boolean"},"min":{"type":"number"},"max":{"type":"number"},"unit":{"type":"string"}}}},{"if":{"properties":{"type":{"const":"decimal"}}},"then":{"required":["scale"],"properties":{"scale":{"type":"integer","minimum":0,"maximum":18},"min":{"$ref":"#/$defs/decimalString"},"max":{"$ref":"#/$defs/decimalString"},"unit":{"type":"string"}}}},{"if":{"properties":{"type":{"enum":["date","datetime"]}}},"then":{"properties":{"min":{"type":"string"},"max":{"type":"string"}}}},{"if":{"properties":{"type":{"const":"enum"}}},"then":{"oneOf":[{"required":["values"]},{"required":["enumRef"]}],"properties":{"values":{"$ref":"#/$defs/enumValues"},"enumRef":{"$ref":"#/$defs/identifier"},"multiple":{"type":"boolean"}}}},{"if":{"properties":{"type":{"const":"ref"}}},"then":{"required":["target"],"properties":{"target":{"type":"array","minItems":1,"uniqueItems":true,"items":{"$ref":"#/$defs/typeName"}},"multiple":{"type":"boolean"},"onDelete":{"enum":["restrict","clear"],"default":"restrict"}}}},{"$comment":"doc は計算フィールドにできない","if":{"properties":{"type":{"const":"doc"}}},"then":{"not":{"anyOf":[{"required":["rollup"]},{"required":["inherit"]},{"required":["formula"]}]}}}],"unevaluatedProperties":false},"enumValues":{"type":"array","minItems":1,"items":{"type":"object","required":["value"],"properties":{"value":{"type":"string","minLength":1},"label":{"type":"string"},"deprecated":{"type":"boolean"}},"additionalProperties":false}},"rollup":{"type":"object","required":["sourceType","fn"],"properties":{"sourceType":{"$ref":"#/$defs/typeName"},"sourceField":{"$ref":"#/$defs/identifier"},"fn":{"enum":["sum","count","countDistinct","min","max","avg","wavg","any","all"]},"weight":{"$ref":"#/$defs/identifier"},"depth":{"enum":["children","descendants"],"default":"children"},"where":{"$ref":"#/$defs/expression"},"whenNoSource":{"enum":["empty","zero","input"]}},"additionalProperties":false,"allOf":[{"if":{"properties":{"fn":{"const":"count"}}},"then":{"not":{"required":["sourceField"]}},"else":{"required":["sourceField"]}},{"if":{"properties":{"fn":{"const":"wavg"}}},"then":{"required":["weight"]},"else":{"not":{"required":["weight"]}}}]},"inherit":{"oneOf":[{"const":true},{"type":"object","properties":{"fromType":{"$ref":"#/$defs/typeName"},"field":{"$ref":"#/$defs/identifier"}},"additionalProperties":false}]},"uniqueRule":{"type":"object","required":["fields","scope"],"properties":{"fields":{"type":"array","minItems":1,"uniqueItems":true,"items":{"$ref":"#/$defs/identifier"}},"scope":{"oneOf":[{"enum":["parent","workbook"]},{"type":"object","required":["ancestorType"],"properties":{"ancestorType":{"$ref":"#/$defs/typeName"}},"additionalProperties":false}]},"message":{"type":"string"}},"additionalProperties":false},"checkRule":{"type":"object","required":["id","expr","message"],"properties":{"id":{"$ref":"#/$defs/identifier"},"expr":{"$ref":"#/$defs/expression"},"severity":{"enum":["error","warning"],"default":"error"},"message":{"type":"string"}},"additionalProperties":false}}};
+const schema32 = {"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"urn:tsheet:meta:schema:0.1","title":"tsheet形式スキーマ定義 v0.1","description":"schema.json の構造検証用。参照解決・型整合・循環などの意味検証は仕様書 §12 の S 系診断で行う。","type":"object","required":["specVersion","schemaVersion","root","types"],"properties":{"$schema":{"type":"string"},"specVersion":{"const":"0.1"},"schemaVersion":{"type":"integer","minimum":1},"id":{"$ref":"#/$defs/identifier"},"title":{"type":"string"},"description":{"type":"string"},"enums":{"type":"object","propertyNames":{"$ref":"#/$defs/identifier"},"additionalProperties":{"$ref":"#/$defs/enumValues"}},"root":{"type":"object","required":["children"],"properties":{"children":{"$ref":"#/$defs/childRules"},"fields":{"type":"object","propertyNames":{"$ref":"#/$defs/identifier"},"additionalProperties":{"$ref":"#/$defs/fieldDef"},"description":"ワークブック全体の設定値（ルートノードのフィールド）。値は workbook.json の params に置く。inherit は指定不可（意味検証 S13）"}},"additionalProperties":false},"types":{"type":"object","minProperties":1,"propertyNames":{"$ref":"#/$defs/typeName"},"additionalProperties":{"$ref":"#/$defs/typeDef"}}},"additionalProperties":false,"$defs":{"identifier":{"description":"フィールドID・列挙ID・チェックID。小文字始まり。予約語 parent / root は意味検証で禁止。","type":"string","pattern":"^[a-z][A-Za-z0-9_]{0,63}$"},"typeName":{"description":"型名。大文字始まり。","type":"string","pattern":"^[A-Z][A-Za-z0-9_]{0,63}$"},"expression":{"description":"式言語（仕様書 §10）の式。","type":"string","minLength":1},"decimalString":{"type":"string","pattern":"^-?(0|[1-9][0-9]*)(\\.[0-9]+)?$"},"childRules":{"type":"object","minProperties":1,"propertyNames":{"$ref":"#/$defs/typeName"},"additionalProperties":{"$ref":"#/$defs/childRule"}},"childRule":{"type":"object","required":["cardinality"],"properties":{"cardinality":{"enum":["one","many"]},"required":{"type":"boolean","default":false}},"additionalProperties":false},"typeDef":{"type":"object","required":["fields"],"properties":{"label":{"type":"string"},"description":{"type":"string"},"titleTemplate":{"type":"string"},"fields":{"type":"object","propertyNames":{"$ref":"#/$defs/identifier"},"additionalProperties":{"$ref":"#/$defs/fieldDef"}},"children":{"$ref":"#/$defs/childRules"},"maxDepth":{"type":"integer","minimum":1},"unique":{"type":"array","items":{"$ref":"#/$defs/uniqueRule"}},"checks":{"type":"array","items":{"$ref":"#/$defs/checkRule"}}},"additionalProperties":false},"fieldDef":{"type":"object","required":["type"],"properties":{"type":{"enum":["string","number","decimal","boolean","date","datetime","enum","ref","doc"]},"label":{"type":"string"},"description":{"type":"string"},"required":{"type":"boolean","default":false},"default":true,"rollup":{"$ref":"#/$defs/rollup"},"inherit":{"$ref":"#/$defs/inherit"},"formula":{"$ref":"#/$defs/expression"}},"allOf":[{"$comment":"rollup / inherit / formula は同時に指定できない","not":{"anyOf":[{"required":["rollup","inherit"]},{"required":["rollup","formula"]},{"required":["inherit","formula"]}]}},{"$comment":"formula フィールドは入力を持たないため required / default を指定できない","if":{"required":["formula"]},"then":{"not":{"anyOf":[{"required":["required"]},{"required":["default"]}]}}},{"if":{"properties":{"type":{"const":"string"}}},"then":{"properties":{"format":{"enum":["hostname","fqdn","host","ipv4","ipv6","cidr","mac","email","uri"]},"pattern":{"type":"string","format":"regex"},"patternFlags":{"description":"pattern のフラグ（i / s / u の組み合わせ）。重複や正規表現の制約は意味検証 S15 で行う","type":"string","pattern":"^[isu]*$"},"minLength":{"type":"integer","minimum":0},"maxLength":{"type":"integer","minimum":1},"multiline":{"type":"boolean"}}}},{"if":{"properties":{"type":{"const":"number"}}},"then":{"properties":{"integer":{"type":"boolean"},"min":{"type":"number"},"max":{"type":"number"},"unit":{"type":"string"}}}},{"if":{"properties":{"type":{"const":"decimal"}}},"then":{"required":["scale"],"properties":{"scale":{"type":"integer","minimum":0,"maximum":18},"min":{"$ref":"#/$defs/decimalString"},"max":{"$ref":"#/$defs/decimalString"},"unit":{"type":"string"}}}},{"if":{"properties":{"type":{"enum":["date","datetime"]}}},"then":{"properties":{"min":{"type":"string"},"max":{"type":"string"}}}},{"if":{"properties":{"type":{"const":"enum"}}},"then":{"oneOf":[{"required":["values"]},{"required":["enumRef"]}],"properties":{"values":{"$ref":"#/$defs/enumValues"},"enumRef":{"$ref":"#/$defs/identifier"},"multiple":{"type":"boolean"}}}},{"if":{"properties":{"type":{"const":"ref"}}},"then":{"required":["target"],"properties":{"target":{"type":"array","minItems":1,"uniqueItems":true,"items":{"$ref":"#/$defs/typeName"}},"multiple":{"type":"boolean"},"onDelete":{"enum":["restrict","clear"],"default":"restrict"},"acyclic":{"type":"boolean","default":false}}}},{"$comment":"doc は計算フィールドにできない","if":{"properties":{"type":{"const":"doc"}}},"then":{"not":{"anyOf":[{"required":["rollup"]},{"required":["inherit"]},{"required":["formula"]}]}}}],"unevaluatedProperties":false},"enumValues":{"type":"array","minItems":1,"items":{"type":"object","required":["value"],"properties":{"value":{"type":"string","minLength":1},"label":{"type":"string"},"deprecated":{"type":"boolean"}},"additionalProperties":false}},"rollup":{"type":"object","required":["sourceType","fn"],"properties":{"sourceType":{"$ref":"#/$defs/typeName"},"sourceField":{"$ref":"#/$defs/identifier"},"fn":{"enum":["sum","count","countDistinct","min","max","avg","wavg","any","all"]},"weight":{"$ref":"#/$defs/identifier"},"depth":{"enum":["children","descendants"],"default":"children"},"where":{"$ref":"#/$defs/expression"},"whenNoSource":{"enum":["empty","zero","input"]}},"additionalProperties":false,"allOf":[{"if":{"properties":{"fn":{"const":"count"}}},"then":{"not":{"required":["sourceField"]}},"else":{"required":["sourceField"]}},{"if":{"properties":{"fn":{"const":"wavg"}}},"then":{"required":["weight"]},"else":{"not":{"required":["weight"]}}}]},"inherit":{"oneOf":[{"const":true},{"type":"object","properties":{"fromType":{"$ref":"#/$defs/typeName"},"field":{"$ref":"#/$defs/identifier"}},"additionalProperties":false}]},"uniqueRule":{"type":"object","required":["fields","scope"],"properties":{"fields":{"type":"array","minItems":1,"uniqueItems":true,"items":{"$ref":"#/$defs/identifier"}},"scope":{"oneOf":[{"enum":["parent","workbook"]},{"type":"object","required":["ancestorType"],"properties":{"ancestorType":{"$ref":"#/$defs/typeName"}},"additionalProperties":false}]},"message":{"type":"string"}},"additionalProperties":false},"checkRule":{"type":"object","required":["id","expr","message"],"properties":{"id":{"$ref":"#/$defs/identifier"},"expr":{"$ref":"#/$defs/expression"},"severity":{"enum":["error","warning"],"default":"error"},"message":{"type":"string"}},"additionalProperties":false}}};
 const schema33 = {"description":"フィールドID・列挙ID・チェックID。小文字始まり。予約語 parent / root は意味検証で禁止。","type":"string","pattern":"^[a-z][A-Za-z0-9_]{0,63}$"};
 const schema35 = {"type":"array","minItems":1,"items":{"type":"object","required":["value"],"properties":{"value":{"type":"string","minLength":1},"label":{"type":"string"},"deprecated":{"type":"boolean"}},"additionalProperties":false}};
 const schema37 = {"description":"型名。大文字始まり。","type":"string","pattern":"^[A-Z][A-Za-z0-9_]{0,63}$"};
@@ -573,7 +573,7 @@ return errors === 0;
 }
 validate22.evaluated = {"props":true,"dynamicProps":false,"dynamicItems":false};
 
-const schema40 = {"type":"object","required":["type"],"properties":{"type":{"enum":["string","number","decimal","boolean","date","datetime","enum","ref","doc"]},"label":{"type":"string"},"description":{"type":"string"},"required":{"type":"boolean","default":false},"default":true,"rollup":{"$ref":"#/$defs/rollup"},"inherit":{"$ref":"#/$defs/inherit"},"formula":{"$ref":"#/$defs/expression"}},"allOf":[{"$comment":"rollup / inherit / formula は同時に指定できない","not":{"anyOf":[{"required":["rollup","inherit"]},{"required":["rollup","formula"]},{"required":["inherit","formula"]}]}},{"$comment":"formula フィールドは入力を持たないため required / default を指定できない","if":{"required":["formula"]},"then":{"not":{"anyOf":[{"required":["required"]},{"required":["default"]}]}}},{"if":{"properties":{"type":{"const":"string"}}},"then":{"properties":{"format":{"enum":["hostname","fqdn","host","ipv4","ipv6","cidr","mac","email","uri"]},"pattern":{"type":"string","format":"regex"},"patternFlags":{"description":"pattern のフラグ（i / s / u の組み合わせ）。重複や正規表現の制約は意味検証 S15 で行う","type":"string","pattern":"^[isu]*$"},"minLength":{"type":"integer","minimum":0},"maxLength":{"type":"integer","minimum":1},"multiline":{"type":"boolean"}}}},{"if":{"properties":{"type":{"const":"number"}}},"then":{"properties":{"integer":{"type":"boolean"},"min":{"type":"number"},"max":{"type":"number"},"unit":{"type":"string"}}}},{"if":{"properties":{"type":{"const":"decimal"}}},"then":{"required":["scale"],"properties":{"scale":{"type":"integer","minimum":0,"maximum":18},"min":{"$ref":"#/$defs/decimalString"},"max":{"$ref":"#/$defs/decimalString"},"unit":{"type":"string"}}}},{"if":{"properties":{"type":{"enum":["date","datetime"]}}},"then":{"properties":{"min":{"type":"string"},"max":{"type":"string"}}}},{"if":{"properties":{"type":{"const":"enum"}}},"then":{"oneOf":[{"required":["values"]},{"required":["enumRef"]}],"properties":{"values":{"$ref":"#/$defs/enumValues"},"enumRef":{"$ref":"#/$defs/identifier"},"multiple":{"type":"boolean"}}}},{"if":{"properties":{"type":{"const":"ref"}}},"then":{"required":["target"],"properties":{"target":{"type":"array","minItems":1,"uniqueItems":true,"items":{"$ref":"#/$defs/typeName"}},"multiple":{"type":"boolean"},"onDelete":{"enum":["restrict","clear"],"default":"restrict"}}}},{"$comment":"doc は計算フィールドにできない","if":{"properties":{"type":{"const":"doc"}}},"then":{"not":{"anyOf":[{"required":["rollup"]},{"required":["inherit"]},{"required":["formula"]}]}}}],"unevaluatedProperties":false};
+const schema40 = {"type":"object","required":["type"],"properties":{"type":{"enum":["string","number","decimal","boolean","date","datetime","enum","ref","doc"]},"label":{"type":"string"},"description":{"type":"string"},"required":{"type":"boolean","default":false},"default":true,"rollup":{"$ref":"#/$defs/rollup"},"inherit":{"$ref":"#/$defs/inherit"},"formula":{"$ref":"#/$defs/expression"}},"allOf":[{"$comment":"rollup / inherit / formula は同時に指定できない","not":{"anyOf":[{"required":["rollup","inherit"]},{"required":["rollup","formula"]},{"required":["inherit","formula"]}]}},{"$comment":"formula フィールドは入力を持たないため required / default を指定できない","if":{"required":["formula"]},"then":{"not":{"anyOf":[{"required":["required"]},{"required":["default"]}]}}},{"if":{"properties":{"type":{"const":"string"}}},"then":{"properties":{"format":{"enum":["hostname","fqdn","host","ipv4","ipv6","cidr","mac","email","uri"]},"pattern":{"type":"string","format":"regex"},"patternFlags":{"description":"pattern のフラグ（i / s / u の組み合わせ）。重複や正規表現の制約は意味検証 S15 で行う","type":"string","pattern":"^[isu]*$"},"minLength":{"type":"integer","minimum":0},"maxLength":{"type":"integer","minimum":1},"multiline":{"type":"boolean"}}}},{"if":{"properties":{"type":{"const":"number"}}},"then":{"properties":{"integer":{"type":"boolean"},"min":{"type":"number"},"max":{"type":"number"},"unit":{"type":"string"}}}},{"if":{"properties":{"type":{"const":"decimal"}}},"then":{"required":["scale"],"properties":{"scale":{"type":"integer","minimum":0,"maximum":18},"min":{"$ref":"#/$defs/decimalString"},"max":{"$ref":"#/$defs/decimalString"},"unit":{"type":"string"}}}},{"if":{"properties":{"type":{"enum":["date","datetime"]}}},"then":{"properties":{"min":{"type":"string"},"max":{"type":"string"}}}},{"if":{"properties":{"type":{"const":"enum"}}},"then":{"oneOf":[{"required":["values"]},{"required":["enumRef"]}],"properties":{"values":{"$ref":"#/$defs/enumValues"},"enumRef":{"$ref":"#/$defs/identifier"},"multiple":{"type":"boolean"}}}},{"if":{"properties":{"type":{"const":"ref"}}},"then":{"required":["target"],"properties":{"target":{"type":"array","minItems":1,"uniqueItems":true,"items":{"$ref":"#/$defs/typeName"}},"multiple":{"type":"boolean"},"onDelete":{"enum":["restrict","clear"],"default":"restrict"},"acyclic":{"type":"boolean","default":false}}}},{"$comment":"doc は計算フィールドにできない","if":{"properties":{"type":{"const":"doc"}}},"then":{"not":{"anyOf":[{"required":["rollup"]},{"required":["inherit"]},{"required":["formula"]}]}}}],"unevaluatedProperties":false};
 const schema41 = {"type":"string","pattern":"^-?(0|[1-9][0-9]*)(\\.[0-9]+)?$"};
 const schema50 = {"description":"式言語（仕様書 §10）の式。","type":"string","minLength":1};
 const formats0 = runtime.formats.regex;
@@ -2302,6 +2302,18 @@ vErrors.push(err69);
 errors++;
 }
 }
+if(data.acyclic !== undefined){
+if(typeof data.acyclic !== "boolean"){
+const err70 = {instancePath:instancePath+"/acyclic",schemaPath:"#/allOf/7/then/properties/acyclic/type",keyword:"type",params:{type: "boolean"},message:"must be boolean"};
+if(vErrors === null){
+vErrors = [err70];
+}
+else {
+vErrors.push(err70);
+}
+errors++;
+}
+}
 }
 var _valid9 = _errs101 === errors;
 valid29 = _valid9;
@@ -2310,16 +2322,17 @@ var props5 = {};
 props5.target = true;
 props5.multiple = true;
 props5.onDelete = true;
+props5.acyclic = true;
 props5.type = true;
 }
 }
 if(!valid29){
-const err70 = {instancePath,schemaPath:"#/allOf/7/if",keyword:"if",params:{failingKeyword: "then"},message:"must match \"then\" schema"};
+const err71 = {instancePath,schemaPath:"#/allOf/7/if",keyword:"if",params:{failingKeyword: "then"},message:"must match \"then\" schema"};
 if(vErrors === null){
-vErrors = [err70];
+vErrors = [err71];
 }
 else {
-vErrors.push(err70);
+vErrors.push(err71);
 }
 errors++;
 }
@@ -2332,43 +2345,12 @@ props0 = props0 || {};
 Object.assign(props0, props5);
 }
 }
-const _errs112 = errors;
+const _errs114 = errors;
 let valid36 = true;
-const _errs113 = errors;
+const _errs115 = errors;
 if(data && typeof data == "object" && !Array.isArray(data)){
 if(data.type !== undefined){
 if("doc" !== data.type){
-const err71 = {};
-if(vErrors === null){
-vErrors = [err71];
-}
-else {
-vErrors.push(err71);
-}
-errors++;
-}
-}
-}
-var _valid10 = _errs113 === errors;
-errors = _errs112;
-if(vErrors !== null){
-if(_errs112){
-vErrors.length = _errs112;
-}
-else {
-vErrors = null;
-}
-}
-if(_valid10){
-const _errs115 = errors;
-const _errs116 = errors;
-const _errs117 = errors;
-const _errs118 = errors;
-let valid39 = false;
-const _errs119 = errors;
-if(data && typeof data == "object" && !Array.isArray(data)){
-let missing6;
-if((data.rollup === undefined) && (missing6 = "rollup")){
 const err72 = {};
 if(vErrors === null){
 vErrors = [err72];
@@ -2379,12 +2361,27 @@ vErrors.push(err72);
 errors++;
 }
 }
-var _valid11 = _errs119 === errors;
-valid39 = valid39 || _valid11;
+}
+var _valid10 = _errs115 === errors;
+errors = _errs114;
+if(vErrors !== null){
+if(_errs114){
+vErrors.length = _errs114;
+}
+else {
+vErrors = null;
+}
+}
+if(_valid10){
+const _errs117 = errors;
+const _errs118 = errors;
+const _errs119 = errors;
 const _errs120 = errors;
+let valid39 = false;
+const _errs121 = errors;
 if(data && typeof data == "object" && !Array.isArray(data)){
-let missing7;
-if((data.inherit === undefined) && (missing7 = "inherit")){
+let missing6;
+if((data.rollup === undefined) && (missing6 = "rollup")){
 const err73 = {};
 if(vErrors === null){
 vErrors = [err73];
@@ -2395,12 +2392,12 @@ vErrors.push(err73);
 errors++;
 }
 }
-var _valid11 = _errs120 === errors;
+var _valid11 = _errs121 === errors;
 valid39 = valid39 || _valid11;
-const _errs121 = errors;
+const _errs122 = errors;
 if(data && typeof data == "object" && !Array.isArray(data)){
-let missing8;
-if((data.formula === undefined) && (missing8 = "formula")){
+let missing7;
+if((data.inherit === undefined) && (missing7 = "inherit")){
 const err74 = {};
 if(vErrors === null){
 vErrors = [err74];
@@ -2411,15 +2408,53 @@ vErrors.push(err74);
 errors++;
 }
 }
-var _valid11 = _errs121 === errors;
+var _valid11 = _errs122 === errors;
 valid39 = valid39 || _valid11;
-if(!valid39){
+const _errs123 = errors;
+if(data && typeof data == "object" && !Array.isArray(data)){
+let missing8;
+if((data.formula === undefined) && (missing8 = "formula")){
 const err75 = {};
 if(vErrors === null){
 vErrors = [err75];
 }
 else {
 vErrors.push(err75);
+}
+errors++;
+}
+}
+var _valid11 = _errs123 === errors;
+valid39 = valid39 || _valid11;
+if(!valid39){
+const err76 = {};
+if(vErrors === null){
+vErrors = [err76];
+}
+else {
+vErrors.push(err76);
+}
+errors++;
+}
+else {
+errors = _errs120;
+if(vErrors !== null){
+if(_errs120){
+vErrors.length = _errs120;
+}
+else {
+vErrors = null;
+}
+}
+}
+var valid38 = _errs119 === errors;
+if(valid38){
+const err77 = {instancePath,schemaPath:"#/allOf/8/then/not",keyword:"not",params:{},message:"must NOT be valid"};
+if(vErrors === null){
+vErrors = [err77];
+}
+else {
+vErrors.push(err77);
 }
 errors++;
 }
@@ -2434,38 +2469,16 @@ vErrors = null;
 }
 }
 }
-var valid38 = _errs117 === errors;
-if(valid38){
-const err76 = {instancePath,schemaPath:"#/allOf/8/then/not",keyword:"not",params:{},message:"must NOT be valid"};
-if(vErrors === null){
-vErrors = [err76];
-}
-else {
-vErrors.push(err76);
-}
-errors++;
-}
-else {
-errors = _errs116;
-if(vErrors !== null){
-if(_errs116){
-vErrors.length = _errs116;
-}
-else {
-vErrors = null;
-}
-}
-}
-var _valid10 = _errs115 === errors;
+var _valid10 = _errs117 === errors;
 valid36 = _valid10;
 }
 if(!valid36){
-const err77 = {instancePath,schemaPath:"#/allOf/8/if",keyword:"if",params:{failingKeyword: "then"},message:"must match \"then\" schema"};
+const err78 = {instancePath,schemaPath:"#/allOf/8/if",keyword:"if",params:{failingKeyword: "then"},message:"must match \"then\" schema"};
 if(vErrors === null){
-vErrors = [err77];
+vErrors = [err78];
 }
 else {
-vErrors.push(err77);
+vErrors.push(err78);
 }
 errors++;
 }
@@ -2475,12 +2488,12 @@ props0.type = true;
 }
 if(data && typeof data == "object" && !Array.isArray(data)){
 if(data.type === undefined){
-const err78 = {instancePath,schemaPath:"#/required",keyword:"required",params:{missingProperty: "type"},message:"must have required property '"+"type"+"'"};
+const err79 = {instancePath,schemaPath:"#/required",keyword:"required",params:{missingProperty: "type"},message:"must have required property '"+"type"+"'"};
 if(vErrors === null){
-vErrors = [err78];
+vErrors = [err79];
 }
 else {
-vErrors.push(err78);
+vErrors.push(err79);
 }
 errors++;
 }
@@ -2496,21 +2509,9 @@ props0.inherit = true;
 props0.formula = true;
 }
 if(data.type !== undefined){
-let data34 = data.type;
-if(!(((((((((data34 === "string") || (data34 === "number")) || (data34 === "decimal")) || (data34 === "boolean")) || (data34 === "date")) || (data34 === "datetime")) || (data34 === "enum")) || (data34 === "ref")) || (data34 === "doc"))){
-const err79 = {instancePath:instancePath+"/type",schemaPath:"#/properties/type/enum",keyword:"enum",params:{allowedValues: schema40.properties.type.enum},message:"must be equal to one of the allowed values"};
-if(vErrors === null){
-vErrors = [err79];
-}
-else {
-vErrors.push(err79);
-}
-errors++;
-}
-}
-if(data.label !== undefined){
-if(typeof data.label !== "string"){
-const err80 = {instancePath:instancePath+"/label",schemaPath:"#/properties/label/type",keyword:"type",params:{type: "string"},message:"must be string"};
+let data35 = data.type;
+if(!(((((((((data35 === "string") || (data35 === "number")) || (data35 === "decimal")) || (data35 === "boolean")) || (data35 === "date")) || (data35 === "datetime")) || (data35 === "enum")) || (data35 === "ref")) || (data35 === "doc"))){
+const err80 = {instancePath:instancePath+"/type",schemaPath:"#/properties/type/enum",keyword:"enum",params:{allowedValues: schema40.properties.type.enum},message:"must be equal to one of the allowed values"};
 if(vErrors === null){
 vErrors = [err80];
 }
@@ -2520,9 +2521,9 @@ vErrors.push(err80);
 errors++;
 }
 }
-if(data.description !== undefined){
-if(typeof data.description !== "string"){
-const err81 = {instancePath:instancePath+"/description",schemaPath:"#/properties/description/type",keyword:"type",params:{type: "string"},message:"must be string"};
+if(data.label !== undefined){
+if(typeof data.label !== "string"){
+const err81 = {instancePath:instancePath+"/label",schemaPath:"#/properties/label/type",keyword:"type",params:{type: "string"},message:"must be string"};
 if(vErrors === null){
 vErrors = [err81];
 }
@@ -2532,14 +2533,26 @@ vErrors.push(err81);
 errors++;
 }
 }
-if(data.required !== undefined){
-if(typeof data.required !== "boolean"){
-const err82 = {instancePath:instancePath+"/required",schemaPath:"#/properties/required/type",keyword:"type",params:{type: "boolean"},message:"must be boolean"};
+if(data.description !== undefined){
+if(typeof data.description !== "string"){
+const err82 = {instancePath:instancePath+"/description",schemaPath:"#/properties/description/type",keyword:"type",params:{type: "string"},message:"must be string"};
 if(vErrors === null){
 vErrors = [err82];
 }
 else {
 vErrors.push(err82);
+}
+errors++;
+}
+}
+if(data.required !== undefined){
+if(typeof data.required !== "boolean"){
+const err83 = {instancePath:instancePath+"/required",schemaPath:"#/properties/required/type",keyword:"type",params:{type: "boolean"},message:"must be boolean"};
+if(vErrors === null){
+vErrors = [err83];
+}
+else {
+vErrors.push(err83);
 }
 errors++;
 }
@@ -2557,21 +2570,10 @@ errors = vErrors.length;
 }
 }
 if(data.formula !== undefined){
-let data40 = data.formula;
-if(typeof data40 === "string"){
-if(func3(data40) < 1){
-const err83 = {instancePath:instancePath+"/formula",schemaPath:"#/$defs/expression/minLength",keyword:"minLength",params:{limit: 1},message:"must NOT have fewer than 1 characters"};
-if(vErrors === null){
-vErrors = [err83];
-}
-else {
-vErrors.push(err83);
-}
-errors++;
-}
-}
-else {
-const err84 = {instancePath:instancePath+"/formula",schemaPath:"#/$defs/expression/type",keyword:"type",params:{type: "string"},message:"must be string"};
+let data41 = data.formula;
+if(typeof data41 === "string"){
+if(func3(data41) < 1){
+const err84 = {instancePath:instancePath+"/formula",schemaPath:"#/$defs/expression/minLength",keyword:"minLength",params:{limit: 1},message:"must NOT have fewer than 1 characters"};
 if(vErrors === null){
 vErrors = [err84];
 }
@@ -2581,10 +2583,8 @@ vErrors.push(err84);
 errors++;
 }
 }
-if(props0 !== true){
-for(const key1 in data){
-if(!props0 || !props0[key1]){
-const err85 = {instancePath,schemaPath:"#/unevaluatedProperties",keyword:"unevaluatedProperties",params:{unevaluatedProperty: key1},message:"must NOT have unevaluated properties"};
+else {
+const err85 = {instancePath:instancePath+"/formula",schemaPath:"#/$defs/expression/type",keyword:"type",params:{type: "string"},message:"must be string"};
 if(vErrors === null){
 vErrors = [err85];
 }
@@ -2594,15 +2594,28 @@ vErrors.push(err85);
 errors++;
 }
 }
-}
-}
-else {
-const err86 = {instancePath,schemaPath:"#/type",keyword:"type",params:{type: "object"},message:"must be object"};
+if(props0 !== true){
+for(const key1 in data){
+if(!props0 || !props0[key1]){
+const err86 = {instancePath,schemaPath:"#/unevaluatedProperties",keyword:"unevaluatedProperties",params:{unevaluatedProperty: key1},message:"must NOT have unevaluated properties"};
 if(vErrors === null){
 vErrors = [err86];
 }
 else {
 vErrors.push(err86);
+}
+errors++;
+}
+}
+}
+}
+else {
+const err87 = {instancePath,schemaPath:"#/type",keyword:"type",params:{type: "object"},message:"must be object"};
+if(vErrors === null){
+vErrors = [err87];
+}
+else {
+vErrors.push(err87);
 }
 errors++;
 }
