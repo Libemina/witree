@@ -1,7 +1,8 @@
 // 計算フィールド（rollup・formula）の評価で生じる診断（本体仕様 §8.1・§8.3・§12.2、エンジン API 仕様 §9）。
-// 全体の診断への組み込み（D 系の検証、`Engine.diagnostics`）は X-12・X-13 で行う。
+// ほかの値の検証とは eval/validate.ts でまとめる。
 //
 //  - D10（error）：formula の結果をフィールドの型に変換できない、または制約・format に違反している。
+//    rollup の集計結果が制約（integer・min・max）に違反している。入力値（default-input）は保存値の検査（value/validate.ts）の対象。
 //  - D17（info）：rollup の `whenNoSource: "input"` の入力値が、対象ノードがあるため無視されている。
 //  - E20（error）：rollup の where・formula の評価が制限を超えたため、結果を空にした。
 // 順序はノードの id のコードポイント順 × 型のフィールドの宣言順、続いてルートのフィールドの宣言順。
@@ -9,6 +10,7 @@
 import type { Diagnostic, NodeId } from "../api.ts";
 import { compareCodePoints } from "../compare.ts";
 import type { FieldDef, SchemaModel } from "../schema/model.ts";
+import { normalizeValue } from "../value/normalize.ts";
 import { VALUE_DIAGNOSTIC_CODE, VALUE_VIOLATION_MESSAGES } from "../value/validate.ts";
 import { limitDiagnostic } from "./evaluate.ts";
 import type { Effective, Evaluator } from "./evaluator.ts";
@@ -33,12 +35,12 @@ export function computedDiagnostics(
     if (type === undefined) continue;
     for (const def of computedFields(type.fields)) {
       const r = evaluator.effective(node.id, def.id);
-      if (r !== undefined) report(out, r, { node: node.id, type: node.type, field: def.id }, limits);
+      if (r !== undefined) report(out, def, r, { node: node.id, type: node.type, field: def.id }, limits);
     }
   }
   for (const def of computedFields(model.root.fields)) {
     const r = evaluator.param(def.id);
-    if (r !== undefined) report(out, r, { type: "Root", field: def.id }, limits);
+    if (r !== undefined) report(out, def, r, { type: "Root", field: def.id }, limits);
   }
   return out;
 }
@@ -47,7 +49,7 @@ function computedFields(fields: readonly FieldDef[]): FieldDef[] {
   return fields.filter((f) => f.computed?.kind === "rollup" || f.computed?.kind === "formula");
 }
 
-function report(out: Diagnostic[], r: Effective, at: NonNullable<Diagnostic["at"]>, limits: EvalLimits): void {
+function report(out: Diagnostic[], def: FieldDef, r: Effective, at: NonNullable<Diagnostic["at"]>, limits: EvalLimits): void {
   if (r.invalid !== undefined) {
     out.push({
       code: VALUE_DIAGNOSTIC_CODE,
@@ -56,6 +58,18 @@ function report(out: Diagnostic[], r: Effective, at: NonNullable<Diagnostic["at"
       at,
       detail: { reason: r.invalid.reason, value: r.invalid.value, computed: "formula" },
     });
+  }
+  if (r.source === "rollup") {
+    const checked = normalizeValue(def, r.value);
+    if (!checked.ok) {
+      out.push({
+        code: VALUE_DIAGNOSTIC_CODE,
+        severity: "error",
+        message: `${def.id}（rollup の結果）：${VALUE_VIOLATION_MESSAGES[checked.violation]}`,
+        at,
+        detail: { reason: checked.violation, value: r.value, computed: "rollup" },
+      });
+    }
   }
   if (r.ignoredInput === true) {
     out.push({
