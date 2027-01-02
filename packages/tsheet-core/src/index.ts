@@ -1,5 +1,5 @@
 export type * from "./api.ts";
-export { FORMAT_VERSION } from "./version.ts";
+export { ENGINE_VERSION, FORMAT_VERSION } from "./version.ts";
 export { pack, unpack, type UnpackErrorReason } from "./pack.ts";
 export {
   STRUCTURE_DIAGNOSTIC_CODES,
@@ -24,3 +24,4 @@ export { loadWorkbook, MANIFEST_PART, type DataRecord, type InvalidLine, type Lo
 export { conflictMarkerLines } from "./load/conflict.ts";
 export { checkDocPath, checkValues, DOC_DIAGNOSTIC_CODE, hasLoneSurrogate, normalizeFormat, normalizeValue, normalizeValues, UNKNOWN_FIELD_DIAGNOSTIC_CODE, validateDocPaths, validateStoredValues, validateUnknownFields, VALUE_DIAGNOSTIC_CODE, type DocPathViolation, type FormatResult, type FormatViolation, type NormalizeResult, type NormalizeValuesResult, type ValueRecord, type ValueSource, type ValueViolation, type ValueViolationEntry } from "./value/index.ts";
 export { actorDiagnostics, contentHash, formatMarks, formatView, normalizationDiagnostics, serializeData, serializeRecord, serializeWorkbook, VIEW_DEFAULTS, type DataSource, type LayoutCause, type MarkFilter, type SerializeRecordOptions } from "./serialize/index.ts";
+export { createEngine, EngineError, NOT_LOADED_CODE, type ReadEngine } from "./engine/index.ts";

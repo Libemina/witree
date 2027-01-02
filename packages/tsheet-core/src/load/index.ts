@@ -13,7 +13,7 @@
 //  7c. 未正規化の行（D20。スキーマを読めた場合だけ）と、recordActors: false のときの識別子（D23）。
 //  8. 読み取り専用の判定。理由は truncated → conflictMarkers → schemaError → versionMismatch の順で最初のもの。
 //
-// 実効値の計算・保存値以外の値の検証（D11〜D14・D16・D17）・View の検証（V 系）はここでは行わない（Engine.load がこの結果に重ねる）。
+// 実効値の計算・保存値以外の値の検証（D11〜D14・D16・D17）・View の検証（V 系）はここでは行わない（engine/state.ts がこの結果に重ねる）。
 import type { Diagnostic, FieldId, LoadResult, PartMap, PartPath, Result } from "../api.ts";
 import { compareCodePoints } from "../compare.ts";
 import { hasSchemaError, loadSchema, type SchemaModel } from "../schema/index.ts";
