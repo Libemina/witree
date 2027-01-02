@@ -1,5 +1,5 @@
 // ノードのタイトル（本体仕様 §4 の `titleTemplate`）。ツリーのタイトル列、ref の表示、CLI の export の `path` が使う。
-// `NodeView.title` などへの組み込みは X-13 で行う。
+// `NodeView.title` への組み込みは engine/query.ts。
 //
 // テンプレートがある型：
 //  - `{fieldId}` をそのフィールドの **実効値** で置き換える（計算フィールド・継承値も可）。空値は空文字。

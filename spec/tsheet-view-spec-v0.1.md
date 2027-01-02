@@ -351,7 +351,7 @@ View の処理は、本体仕様のデータ検証（D 系）と実効値の計�
 | V13 | error | `tree.types` のどの型も `crosstab.sourceType` を子に持たない、`key` / `value` のフィールド型が要件を満たさない、`fn` と `value` の型が合わない、`keys` の範囲や `step` が `key` の型と合わない |
 | V14 | error | `crosstab` の View の `columns` に `tree.types` 以外の型のフィールドがある（計算列の `expr` が `tree.types` のどの型にもないフィールドを参照する場合を含む） |
 | V15 | error | `labelExpr` がノードのフィールドや `parent.` を参照している |
-| V16 | error | View 定義または marks の JSON 構文エラー、またはメタスキーマ（`meta/view.v0.1.json`・`meta/marks.v0.1.json`）への違反。該当する View は開けない |
+| V16 | error | View 定義または marks のパートの欠落、JSON 構文エラー、またはメタスキーマ（`meta/view.v0.1.json`・`meta/marks.v0.1.json`）への違反。該当する View は開けない |
 
 V 系の `error` がある View は開けないが、ワークブック自体は他の View で開ける。warning（V05・V09・V11）では閉じない。V10 と V12 はワークブック全体の診断で、どの View も閉じない（V12 があっても既定の View は `views` の先頭のまま）。V16 がある View は意味検証（手順 2）を行わない。
 

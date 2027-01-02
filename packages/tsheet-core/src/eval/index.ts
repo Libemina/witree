@@ -1,4 +1,4 @@
-// 実効値の評価（本体仕様 §7・§8）と式の値・演算子・関数（§10）。公開 API への組み込みは X-13 で行う。
+// 実効値の評価（本体仕様 §7・§8）と式の値・演算子・関数（§10）。公開 API への組み込みは engine/。
 export { createEvaluator, EMPTY, type Effective, type EffectiveSource, type Evaluator, type EvaluatorOptions } from "./evaluator.ts";
 export { createInstance, type Instance, type InstanceNode } from "./instance.ts";
 export { createNodeTree, type NodeTree } from "./node-info.ts";

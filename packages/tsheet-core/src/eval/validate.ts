@@ -1,5 +1,5 @@
 // 実効値に対する値の検証（D10〜D14・D17・D25、本体仕様 §6〜§9・§12.2、X-12）。
-// `Engine.load`・`Engine.diagnostics` への組み込みは X-13 で行う。
+// `Engine.load`・`Engine.diagnostics` への組み込みは engine/state.ts。
 //
 // 診断は次の順に並べる。それぞれの中は、ノードの id のコードポイント順 × 宣言順、続いてルートのフィールドの宣言順。
 //  1. 計算フィールドの D10・D17・E20（eval/diagnostics.ts）
